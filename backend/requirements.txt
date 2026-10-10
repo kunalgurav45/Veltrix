@@ -1,5 +1,11 @@
-fastapi[standard]
-yfinance
-pandas
-numpy
-scikit-learn
+# Direct dependencies, pinned to the versions that were installed in the
+# project's original virtual environment (Python 3.13).
+# Requires Python 3.11+ (pandas 3 and scikit-learn 1.9 need it).
+#
+# Quick install:        pip install -r requirements.txt
+# Fully reproducible:   pip install -r requirements.lock.txt
+fastapi[standard]==0.141.1
+yfinance==1.7.0
+pandas==3.0.5
+numpy==2.5.3
+scikit-learn==1.9.0

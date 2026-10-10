@@ -1,0 +1,35 @@
+# --- Python / backend ---
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# --- Node / frontend ---
+node_modules/
+dist/
+dist-ssr/
+coverage/
+.vite/
+
+# --- Secrets & local config (never commit real keys) ---
+.env
+.env.*
+!.env.example
+*.local
+
+# --- Test artifacts ---
+playwright-report/
+test-results/
+
+# --- Editors / OS ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
