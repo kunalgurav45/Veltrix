@@ -562,3 +562,360 @@ summary:focus-visible {
   }
 
 }
+
+/* ---------- Phase 2: stock selector ---------- */
+.selector {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.search .selector input {
+  width: 100%;
+}
+
+.suggestions {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: #101522;
+  border: 1px solid #293044;
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.suggestions[hidden] {
+  display: none;
+}
+
+.suggestion {
+  display: grid;
+  grid-template-columns: minmax(96px, auto) 1fr auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 9px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.suggestion:hover,
+.suggestion--active {
+  background: #18213a;
+}
+
+.suggestSymbol {
+  font-weight: 700;
+  color: #fff;
+}
+
+.suggestName {
+  color: #a3adc2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggestTag {
+  color: #8992a7;
+  font-size: 12px;
+}
+
+.suggestStatus {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  padding: 12px 14px;
+  background: #101522;
+  border: 1px solid #293044;
+  border-radius: 12px;
+  color: #a3adc2;
+  font-size: 13px;
+}
+
+/* ---------- Phase 2: chart toolbar ---------- */
+.chartToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.segmented {
+  display: inline-flex;
+  border: 1px solid #35405a;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.segmented button,
+.themeToggle,
+.retry {
+  border: 0;
+  background: #18213a;
+  color: #e3e9f5;
+  padding: 8px 14px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.segmented button + button {
+  border-left: 1px solid #35405a;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: #22c55e;
+  color: #041108;
+}
+
+.themeToggle,
+.retry {
+  border: 1px solid #35405a;
+  border-radius: 8px;
+}
+
+.retry {
+  margin-left: 12px;
+}
+
+.indicatorChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid #35405a;
+  border-radius: 999px;
+  font-size: 13px;
+  color: #e3e9f5;
+  cursor: pointer;
+}
+
+.chip input {
+  accent-color: #22c55e;
+  margin: 0;
+}
+
+.chip:has(input:checked) {
+  border-color: #22c55e;
+  background: rgba(34, 197, 94, 0.1);
+}
+
+.chip:has(input:focus-visible) {
+  outline: 2px solid #22c55e;
+  outline-offset: 2px;
+}
+
+/* ---------- Phase 2: chart canvas ---------- */
+.tvChartWrap {
+  position: relative;
+  width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  text-align: left;
+}
+
+.tvChart {
+  width: 100%;
+}
+
+.tvLegend {
+  position: absolute;
+  z-index: 3;
+  top: 8px;
+  left: 10px;
+  right: 70px;
+  pointer-events: none;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--chart-text, #aab4c8);
+}
+
+.tvLegendRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+}
+
+.tvLegendRow strong {
+  color: var(--chart-strong, #fff);
+}
+
+.tvLegendRow b {
+  font-weight: 600;
+  color: var(--chart-strong, #fff);
+}
+
+.tvStudy {
+  font-size: 11.5px;
+}
+
+.tvSwatch {
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.tvNote {
+  font-style: italic;
+}
+
+.indicatorNotes {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  font-size: 13px;
+}
+
+.noteWarn {
+  color: #f0b44c;
+}
+
+.noteInfo {
+  color: #a3adc2;
+}
+
+/* ---------- Phase 2: light chart theme (chart card only) ---------- */
+.chartCard[data-theme="light"] {
+  --chart-text: #475569;
+  --chart-strong: #0f172a;
+  background: #ffffff;
+  border-color: #d5dce8;
+  color: #0f172a;
+}
+
+.chartCard[data-theme="light"] h2 {
+  color: #0f172a;
+}
+
+.chartCard[data-theme="light"] .chartHeader p,
+.chartCard[data-theme="light"] .muted,
+.chartCard[data-theme="light"] .noteInfo {
+  color: #475569;
+}
+
+.chartCard[data-theme="light"] .noteWarn {
+  color: #a16207;
+}
+
+.chartCard[data-theme="light"] .periods button,
+.chartCard[data-theme="light"] .chartTools button,
+.chartCard[data-theme="light"] .pagination button,
+.chartCard[data-theme="light"] .themeToggle,
+.chartCard[data-theme="light"] .segmented button,
+.chartCard[data-theme="light"] .retry {
+  background: #f1f5f9;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+.chartCard[data-theme="light"] .segmented {
+  border-color: #cbd5e1;
+}
+
+.chartCard[data-theme="light"] .segmented button + button {
+  border-left-color: #cbd5e1;
+}
+
+.chartCard[data-theme="light"] .periods button[aria-pressed="true"],
+.chartCard[data-theme="light"] .segmented button[aria-pressed="true"] {
+  background: #16a34a;
+  color: #ffffff;
+  border-color: #16a34a;
+}
+
+.chartCard[data-theme="light"] .chip {
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+.chartCard[data-theme="light"] .chip:has(input:checked) {
+  background: rgba(22, 163, 74, 0.1);
+  border-color: #16a34a;
+}
+
+.chartCard[data-theme="light"] .toolbar input {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: #cbd5e1;
+  color-scheme: light;
+}
+
+.chartCard[data-theme="light"] .toolbar label,
+.chartCard[data-theme="light"] .checkbox {
+  color: #334155;
+}
+
+.chartCard[data-theme="light"] .historyTable {
+  border-top-color: #e2e8f0;
+}
+
+.chartCard[data-theme="light"] .historyTable summary {
+  color: #15803d;
+}
+
+.chartCard[data-theme="light"] .historyTable th,
+.chartCard[data-theme="light"] .historyTable td {
+  border-bottom-color: #e2e8f0;
+}
+
+.chartCard[data-theme="light"] .historyTable caption,
+.chartCard[data-theme="light"] .loading {
+  color: #475569;
+}
+
+.chartCard[data-theme="light"] .error {
+  background: rgba(220, 38, 38, 0.08);
+  border-color: rgba(220, 38, 38, 0.3);
+  color: #b91c1c;
+}
+
+.chartCard[data-theme="light"] .positive {
+  color: #16a34a;
+}
+
+.chartCard[data-theme="light"] .negative {
+  color: #dc2626;
+}
+
+@media (max-width: 700px) {
+  .chartToolbar {
+    align-items: stretch;
+  }
+
+  .tvLegend {
+    right: 8px;
+    font-size: 11px;
+  }
+
+  .suggestion {
+    grid-template-columns: auto 1fr;
+  }
+
+  .suggestTag {
+    display: none;
+  }
+}
