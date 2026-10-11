@@ -10,9 +10,34 @@ import numpy as np
 from sklearn.linear_model import LinearRegression
 from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import Pipeline
+import re
+
+from cache import TTLCache
+from instruments import load_instruments, search_instruments
 
 
 app = FastAPI(title="Stock Prediction API")
+
+# Provider responses are cached briefly to reduce duplicate Yahoo requests.
+# This is process-local caching, not a persistent or exchange-grade feed.
+_market_cache = TTLCache(ttl_seconds=45, max_entries=256)
+TICKER_PATTERN = re.compile(r"^\^?[A-Z0-9][A-Z0-9.^=-]{0,19}$")
+
+def normalize_ticker(ticker: str) -> str:
+    value = (ticker or "").strip().upper()
+    if not value or not TICKER_PATTERN.fullmatch(value) or ".." in value or value.endswith("."):
+        raise HTTPException(status_code=400, detail="Invalid stock symbol format")
+    return value
+
+def fetch_history_cached(ticker: str, period: str, interval: str, auto_adjust: bool = True):
+    key = f"history:{ticker}:{period}:{interval}:{int(auto_adjust)}"
+    def fetch():
+        frame = yf.Ticker(ticker).history(period=period, interval=interval, auto_adjust=auto_adjust)
+        # Return a defensive copy so callers cannot mutate cached data.
+        return frame.copy(deep=True) if frame is not None else pd.DataFrame()
+    frame = _market_cache.get_or_set(key, fetch)
+    return frame.copy(deep=True) if frame is not None else pd.DataFrame()
+
 
 
 # Allow React to communicate with Python
@@ -36,6 +61,33 @@ def home():
     return {
         "message": "Stock Prediction API is running"
     }
+
+
+@app.get("/instruments")
+def get_instruments(exchange: str | None = None, instrument_type: Literal["equity", "index"] | None = None):
+    """Return the bundled searchable instrument catalogue."""
+    instruments = [dict(item) for item in load_instruments()]
+    if exchange:
+        instruments = [item for item in instruments if item["exchange"].upper() == exchange.upper()]
+    if instrument_type:
+        instruments = [item for item in instruments if item["type"] == instrument_type]
+    return {"count": len(instruments), "instruments": instruments}
+
+
+@app.get("/search")
+def search_stock_symbols(
+    q: str = Query(default="", max_length=80),
+    limit: int = Query(default=10, ge=1, le=50),
+    exchange: str | None = Query(default=None, max_length=8),
+):
+    """Search known instruments by ticker or company name; does not call Yahoo."""
+    if exchange and exchange.upper() not in {"NSE", "BSE", "US"}:
+        raise HTTPException(status_code=400, detail="Unsupported exchange filter")
+    try:
+        results = search_instruments(q, limit=limit, exchange=exchange)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail="Market data provider request failed")
+    return {"query": q, "count": len(results), "results": results}
 
 
 def clean_history(data):
@@ -83,16 +135,12 @@ def get_stock(
     Returns historical daily prices.
     """
 
-    ticker = ticker.upper().strip()
+    ticker = normalize_ticker(ticker)
 
     try:
         stock = yf.Ticker(ticker)
 
-        data = stock.history(
-            period=period,
-            interval="1d",
-            auto_adjust=True
-        )
+        data = fetch_history_cached(ticker, period, "1d", auto_adjust=True)
 
         data = clean_history(data)
 
@@ -132,7 +180,7 @@ def get_stock(
     except Exception as error:
         raise HTTPException(
             status_code=500,
-            detail=str(error)
+            detail="Market data provider request failed"
         )
 
 
@@ -143,17 +191,13 @@ def realtime_stock(ticker: str):
     React will poll this endpoint every 30 seconds.
     """
 
-    ticker = ticker.upper().strip()
+    ticker = normalize_ticker(ticker)
 
     try:
 
         stock = yf.Ticker(ticker)
 
-        data = stock.history(
-            period="1d",
-            interval="1m",
-            auto_adjust=True
-        )
+        data = fetch_history_cached(ticker, "1d", "1m", auto_adjust=True)
 
         data = clean_history(data)
 
@@ -189,7 +233,7 @@ def realtime_stock(ticker: str):
     except Exception as error:
         raise HTTPException(
             status_code=500,
-            detail=str(error)
+            detail="Market data provider request failed"
         )
 
 
@@ -209,17 +253,13 @@ def predict_stock(ticker: str, days: Annotated[int, Query(ge=1, le=30)] = 7):
     Linear Regression
     """
 
-    ticker = ticker.upper().strip()
+    ticker = normalize_ticker(ticker)
 
     try:
 
         stock = yf.Ticker(ticker)
 
-        data = stock.history(
-            period="2y",
-            interval="1d",
-            auto_adjust=True
-        )
+        data = fetch_history_cached(ticker, "2y", "1d", auto_adjust=True)
 
         data = clean_history(data)
 
@@ -406,5 +446,5 @@ def predict_stock(ticker: str, days: Annotated[int, Query(ge=1, le=30)] = 7):
     except Exception as error:
         raise HTTPException(
             status_code=500,
-            detail=str(error)
+            detail="Market data provider request failed"
         )

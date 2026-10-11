@@ -1,0 +1,1200 @@
+[
+  {
+    "symbol": "RELIANCE.NS",
+    "base_symbol": "RELIANCE",
+    "name": "Reliance Industries",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "HDFCBANK.NS",
+    "base_symbol": "HDFCBANK",
+    "name": "HDFC Bank",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "ICICIBANK.NS",
+    "base_symbol": "ICICIBANK",
+    "name": "ICICI Bank",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "BHARTIARTL.NS",
+    "base_symbol": "BHARTIARTL",
+    "name": "Bharti Airtel",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "INFY.NS",
+    "base_symbol": "INFY",
+    "name": "Infosys",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "TCS.NS",
+    "base_symbol": "TCS",
+    "name": "Tata Consultancy Services",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "LT.NS",
+    "base_symbol": "LT",
+    "name": "Larsen & Toubro",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "ITC.NS",
+    "base_symbol": "ITC",
+    "name": "ITC",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "SBIN.NS",
+    "base_symbol": "SBIN",
+    "name": "State Bank of India",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "AXISBANK.NS",
+    "base_symbol": "AXISBANK",
+    "name": "Axis Bank",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "KOTAKBANK.NS",
+    "base_symbol": "KOTAKBANK",
+    "name": "Kotak Mahindra Bank",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "M&M.NS",
+    "base_symbol": "M&M",
+    "name": "Mahindra & Mahindra",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "BAJFINANCE.NS",
+    "base_symbol": "BAJFINANCE",
+    "name": "Bajaj Finance",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "HINDUNILVR.NS",
+    "base_symbol": "HINDUNILVR",
+    "name": "Hindustan Unilever",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "SUNPHARMA.NS",
+    "base_symbol": "SUNPHARMA",
+    "name": "Sun Pharmaceutical",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "MARUTI.NS",
+    "base_symbol": "MARUTI",
+    "name": "Maruti Suzuki",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "TITAN.NS",
+    "base_symbol": "TITAN",
+    "name": "Titan Company",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "NTPC.NS",
+    "base_symbol": "NTPC",
+    "name": "NTPC",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "TATASTEEL.NS",
+    "base_symbol": "TATASTEEL",
+    "name": "Tata Steel",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "POWERGRID.NS",
+    "base_symbol": "POWERGRID",
+    "name": "Power Grid Corporation",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "ULTRACEMCO.NS",
+    "base_symbol": "ULTRACEMCO",
+    "name": "UltraTech Cement",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "ADANIPORTS.NS",
+    "base_symbol": "ADANIPORTS",
+    "name": "Adani Ports",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "ONGC.NS",
+    "base_symbol": "ONGC",
+    "name": "Oil and Natural Gas Corporation",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "BEL.NS",
+    "base_symbol": "BEL",
+    "name": "Bharat Electronics",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "JSWSTEEL.NS",
+    "base_symbol": "JSWSTEEL",
+    "name": "JSW Steel",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "COALINDIA.NS",
+    "base_symbol": "COALINDIA",
+    "name": "Coal India",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "TRENT.NS",
+    "base_symbol": "TRENT",
+    "name": "Trent",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "BAJAJFINSV.NS",
+    "base_symbol": "BAJAJFINSV",
+    "name": "Bajaj Finserv",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "GRASIM.NS",
+    "base_symbol": "GRASIM",
+    "name": "Grasim Industries",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "HCLTECH.NS",
+    "base_symbol": "HCLTECH",
+    "name": "HCL Technologies",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "TECHM.NS",
+    "base_symbol": "TECHM",
+    "name": "Tech Mahindra",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "ASIANPAINT.NS",
+    "base_symbol": "ASIANPAINT",
+    "name": "Asian Paints",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "NESTLEIND.NS",
+    "base_symbol": "NESTLEIND",
+    "name": "Nestle India",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "CIPLA.NS",
+    "base_symbol": "CIPLA",
+    "name": "Cipla",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "DRREDDY.NS",
+    "base_symbol": "DRREDDY",
+    "name": "Dr Reddy's Laboratories",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "EICHERMOT.NS",
+    "base_symbol": "EICHERMOT",
+    "name": "Eicher Motors",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "INDUSINDBK.NS",
+    "base_symbol": "INDUSINDBK",
+    "name": "IndusInd Bank",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "APOLLOHOSP.NS",
+    "base_symbol": "APOLLOHOSP",
+    "name": "Apollo Hospitals",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "TATACONSUM.NS",
+    "base_symbol": "TATACONSUM",
+    "name": "Tata Consumer Products",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "SHRIRAMFIN.NS",
+    "base_symbol": "SHRIRAMFIN",
+    "name": "Shriram Finance",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "ADANIENT.NS",
+    "base_symbol": "ADANIENT",
+    "name": "Adani Enterprises",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "BAJAJ-AUTO.NS",
+    "base_symbol": "BAJAJ-AUTO",
+    "name": "Bajaj Auto",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "HINDALCO.NS",
+    "base_symbol": "HINDALCO",
+    "name": "Hindalco Industries",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "ETERNAL.NS",
+    "base_symbol": "ETERNAL",
+    "name": "Eternal",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "TMPV.NS",
+    "base_symbol": "TMPV",
+    "name": "Tata Motors Passenger Vehicles",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "BSE.NS",
+    "base_symbol": "BSE",
+    "name": "BSE Ltd",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "MAXHEALTH.NS",
+    "base_symbol": "MAXHEALTH",
+    "name": "Max Healthcare Institute",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "INDIGO.NS",
+    "base_symbol": "INDIGO",
+    "name": "InterGlobe Aviation",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "JIOFIN.NS",
+    "base_symbol": "JIOFIN",
+    "name": "Jio Financial Services",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "HEROMOTOCO.NS",
+    "base_symbol": "HEROMOTOCO",
+    "name": "Hero MotoCorp",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": [
+      "NIFTY50"
+    ]
+  },
+  {
+    "symbol": "DMART.NS",
+    "base_symbol": "DMART",
+    "name": "Avenue Supermarts",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "PIDILITIND.NS",
+    "base_symbol": "PIDILITIND",
+    "name": "Pidilite Industries",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "DABUR.NS",
+    "base_symbol": "DABUR",
+    "name": "Dabur India",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "GODREJCP.NS",
+    "base_symbol": "GODREJCP",
+    "name": "Godrej Consumer Products",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "HAVELLS.NS",
+    "base_symbol": "HAVELLS",
+    "name": "Havells India",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "DLF.NS",
+    "base_symbol": "DLF",
+    "name": "DLF",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "HAL.NS",
+    "base_symbol": "HAL",
+    "name": "Hindustan Aeronautics",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "IRCTC.NS",
+    "base_symbol": "IRCTC",
+    "name": "Indian Railway Catering and Tourism Corporation",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "IRFC.NS",
+    "base_symbol": "IRFC",
+    "name": "Indian Railway Finance Corporation",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "IOC.NS",
+    "base_symbol": "IOC",
+    "name": "Indian Oil Corporation",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "PNB.NS",
+    "base_symbol": "PNB",
+    "name": "Punjab National Bank",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "CANBK.NS",
+    "base_symbol": "CANBK",
+    "name": "Canara Bank",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "BANKBARODA.NS",
+    "base_symbol": "BANKBARODA",
+    "name": "Bank of Baroda",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "IDFCFIRSTB.NS",
+    "base_symbol": "IDFCFIRSTB",
+    "name": "IDFC First Bank",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "FEDERALBNK.NS",
+    "base_symbol": "FEDERALBNK",
+    "name": "Federal Bank",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "UNIONBANK.NS",
+    "base_symbol": "UNIONBANK",
+    "name": "Union Bank of India",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "PFC.NS",
+    "base_symbol": "PFC",
+    "name": "Power Finance Corporation",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "RECLTD.NS",
+    "base_symbol": "RECLTD",
+    "name": "REC Limited",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "POLICYBZR.NS",
+    "base_symbol": "POLICYBZR",
+    "name": "PB Fintech",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "PAYTM.NS",
+    "base_symbol": "PAYTM",
+    "name": "One 97 Communications",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "ZOMATO.NS",
+    "base_symbol": "ZOMATO",
+    "name": "Eternal (formerly Zomato)",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "NYKAA.NS",
+    "base_symbol": "NYKAA",
+    "name": "FSN E-Commerce Ventures",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "IRCON.NS",
+    "base_symbol": "IRCON",
+    "name": "Ircon International",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "RVNL.NS",
+    "base_symbol": "RVNL",
+    "name": "Rail Vikas Nigam",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "CONCOR.NS",
+    "base_symbol": "CONCOR",
+    "name": "Container Corporation of India",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "NMDC.NS",
+    "base_symbol": "NMDC",
+    "name": "NMDC",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "VEDL.NS",
+    "base_symbol": "VEDL",
+    "name": "Vedanta",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "SAIL.NS",
+    "base_symbol": "SAIL",
+    "name": "Steel Authority of India",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "BIOCON.NS",
+    "base_symbol": "BIOCON",
+    "name": "Biocon",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "LUPIN.NS",
+    "base_symbol": "LUPIN",
+    "name": "Lupin",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "^NSEI",
+    "base_symbol": "^NSEI",
+    "name": "Nifty 50",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "index",
+    "indices": []
+  },
+  {
+    "symbol": "^BSESN",
+    "base_symbol": "^BSESN",
+    "name": "BSE Sensex",
+    "exchange": "BSE",
+    "currency": "INR",
+    "type": "index",
+    "indices": []
+  },
+  {
+    "symbol": "^NSEBANK",
+    "base_symbol": "^NSEBANK",
+    "name": "Nifty Bank",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "index",
+    "indices": []
+  },
+  {
+    "symbol": "^CNXIT",
+    "base_symbol": "^CNXIT",
+    "name": "Nifty IT",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "index",
+    "indices": []
+  },
+  {
+    "symbol": "^CNXPHARMA",
+    "base_symbol": "^CNXPHARMA",
+    "name": "Nifty Pharma",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "index",
+    "indices": []
+  },
+  {
+    "symbol": "^CNXAUTO",
+    "base_symbol": "^CNXAUTO",
+    "name": "Nifty Auto",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "index",
+    "indices": []
+  },
+  {
+    "symbol": "^CNXMETAL",
+    "base_symbol": "^CNXMETAL",
+    "name": "Nifty Metal",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "index",
+    "indices": []
+  },
+  {
+    "symbol": "^CNXFMCG",
+    "base_symbol": "^CNXFMCG",
+    "name": "Nifty FMCG",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "index",
+    "indices": []
+  },
+  {
+    "symbol": "^CNXENERGY",
+    "base_symbol": "^CNXENERGY",
+    "name": "Nifty Energy",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "index",
+    "indices": []
+  },
+  {
+    "symbol": "^CNXREALTY",
+    "base_symbol": "^CNXREALTY",
+    "name": "Nifty Realty",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "index",
+    "indices": []
+  },
+  {
+    "symbol": "^CNXINFRA",
+    "base_symbol": "^CNXINFRA",
+    "name": "Nifty Infrastructure",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "index",
+    "indices": []
+  },
+  {
+    "symbol": "^INDIAVIX",
+    "base_symbol": "^INDIAVIX",
+    "name": "India VIX",
+    "exchange": "NSE",
+    "currency": "INR",
+    "type": "index",
+    "indices": []
+  },
+  {
+    "symbol": "AAPL",
+    "base_symbol": "AAPL",
+    "name": "Apple",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "MSFT",
+    "base_symbol": "MSFT",
+    "name": "Microsoft",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "NVDA",
+    "base_symbol": "NVDA",
+    "name": "NVIDIA",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "AMZN",
+    "base_symbol": "AMZN",
+    "name": "Amazon",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "GOOGL",
+    "base_symbol": "GOOGL",
+    "name": "Alphabet Class A",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "GOOG",
+    "base_symbol": "GOOG",
+    "name": "Alphabet Class C",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "META",
+    "base_symbol": "META",
+    "name": "Meta Platforms",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "TSLA",
+    "base_symbol": "TSLA",
+    "name": "Tesla",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "BRK-B",
+    "base_symbol": "BRK-B",
+    "name": "Berkshire Hathaway B",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "LLY",
+    "base_symbol": "LLY",
+    "name": "Eli Lilly",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "AVGO",
+    "base_symbol": "AVGO",
+    "name": "Broadcom",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "JPM",
+    "base_symbol": "JPM",
+    "name": "JPMorgan Chase",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "V",
+    "base_symbol": "V",
+    "name": "Visa",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "WMT",
+    "base_symbol": "WMT",
+    "name": "Walmart",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "XOM",
+    "base_symbol": "XOM",
+    "name": "Exxon Mobil",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "MA",
+    "base_symbol": "MA",
+    "name": "Mastercard",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "ORCL",
+    "base_symbol": "ORCL",
+    "name": "Oracle",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "COST",
+    "base_symbol": "COST",
+    "name": "Costco",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "NFLX",
+    "base_symbol": "NFLX",
+    "name": "Netflix",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "JNJ",
+    "base_symbol": "JNJ",
+    "name": "Johnson & Johnson",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "ABBV",
+    "base_symbol": "ABBV",
+    "name": "AbbVie",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "HD",
+    "base_symbol": "HD",
+    "name": "Home Depot",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "PG",
+    "base_symbol": "PG",
+    "name": "Procter & Gamble",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "BAC",
+    "base_symbol": "BAC",
+    "name": "Bank of America",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "KO",
+    "base_symbol": "KO",
+    "name": "Coca-Cola",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "AMD",
+    "base_symbol": "AMD",
+    "name": "AMD",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "CRM",
+    "base_symbol": "CRM",
+    "name": "Salesforce",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "ADBE",
+    "base_symbol": "ADBE",
+    "name": "Adobe",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "CSCO",
+    "base_symbol": "CSCO",
+    "name": "Cisco",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  },
+  {
+    "symbol": "INTC",
+    "base_symbol": "INTC",
+    "name": "Intel",
+    "exchange": "US",
+    "currency": "USD",
+    "type": "equity",
+    "indices": []
+  }
+]

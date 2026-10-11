@@ -6,6 +6,7 @@ experimental short-term forecast.
 - **Backend:** FastAPI + yfinance + scikit-learn (`backend/`)
 - **Frontend:** React 19 + Vite 8 + Recharts (`frontend/`)
 - **Data source:** Yahoo Finance via `yfinance` (unofficial, no API key)
+- **Phase 1:** process-local TTL cache, ticker format validation, and a bundled 122-instrument searchable catalogue.
 
 > **Disclaimer:** the forecast is experimental and educational. It is a simple
 > linear regression on past prices and is not financial advice.
@@ -66,6 +67,8 @@ Other scripts: `npm run build`, `npm run preview`, `npm run lint`.
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/` | Health check |
+| GET | `/instruments?exchange=NSE` | Bundled instrument catalogue (optional exchange/type filters) |
+| GET | `/search?q=infosys&limit=10` | Search supported catalogue instruments by symbol or company name |
 | GET | `/stock/{ticker}?period=1mo\|3mo\|6mo\|1y\|5y\|max` | Daily OHLCV history (split/dividend adjusted) and currency |
 | GET | `/realtime/{ticker}` | Latest 1-minute bar from Yahoo (delayed, polled every 30 s by the UI) |
 | GET | `/predict/{ticker}?days=1..30` | Weekday forecast; the model is trained on each request |
@@ -98,5 +101,5 @@ node tests/browser-smoke.cjs
   the UI polls rather than streams.
 - Forecast skips weekends only (exchange holidays are not excluded) and has no
   accuracy metrics or confidence interval yet.
-- There is no caching, so each search hits Yahoo directly and may be rate-limited.
+- A short-lived, process-local TTL cache reduces repeated Yahoo requests; cache entries are lost on restart and multiple workers do not share them.
 - Yahoo Finance's terms restrict commercial or redistributed use.
