@@ -13,6 +13,14 @@ from sklearn.pipeline import Pipeline
 import re
 
 from cache import TTLCache
+from chart_data import (
+    DATA_SOURCE,
+    INTRADAY_NOTICE,
+    INTRADAY_RANGES,
+    NoChartData,
+    build_intraday_payload,
+    classify_provider_error,
+)
 from instruments import load_instruments, search_instruments
 
 
@@ -182,6 +190,54 @@ def get_stock(
             status_code=500,
             detail="Market data provider request failed"
         )
+
+
+@app.get("/intraday/{ticker}")
+def get_intraday(
+    ticker: str,
+    range_key: Annotated[Literal["1D", "1W"], Query(alias="range")] = "1D",
+):
+    """
+    Intraday OHLCV candles for the 1D (5-minute) and 1W (15-minute) chart ranges.
+
+    Data comes from Yahoo Finance and may be delayed or incomplete. Earlier
+    sessions are included before `view_start_index` purely so indicators are
+    warmed up; the chart should only display candles from that index onwards.
+    """
+
+    ticker = normalize_ticker(ticker)
+    spec = INTRADAY_RANGES[range_key]
+
+    try:
+        stock = yf.Ticker(ticker)
+        raw = fetch_history_cached(ticker, spec["fetch_period"], spec["interval"], auto_adjust=True)
+        payload = build_intraday_payload(clean_history(raw), range_key)
+
+    except NoChartData:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                "No intraday data is available for this symbol and range. "
+                "The provider may not supply intraday bars for it."
+            ),
+        )
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        status, detail = classify_provider_error(error)
+        headers = {"Retry-After": "60"} if status == 429 else None
+        raise HTTPException(status_code=status, detail=detail, headers=headers)
+
+    return {
+        "ticker": ticker,
+        "currency": stock_currency(stock, ticker),
+        "data_kind": "intraday",
+        "source": DATA_SOURCE,
+        "notice": INTRADAY_NOTICE,
+        **payload,
+    }
 
 
 @app.get("/realtime/{ticker}")
