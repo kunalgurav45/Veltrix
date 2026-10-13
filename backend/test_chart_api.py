@@ -87,5 +87,14 @@ class IntradayApiTests(unittest.TestCase):
         self.assertEqual(set(data["history"][0]), {"date", "open", "high", "low", "close", "volume"})
 
 
+class HealthTests(unittest.TestCase):
+    def test_health_is_ok_and_never_calls_the_provider(self):
+        with patch("main.yf.Ticker") as ticker:
+            response = TestClient(main.app).get("/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok"})
+        ticker.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

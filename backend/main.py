@@ -71,6 +71,12 @@ def home():
     }
 
 
+@app.get("/health")
+def health():
+    """Liveness check. Does not call the market data provider."""
+    return {"status": "ok"}
+
+
 @app.get("/instruments")
 def get_instruments(exchange: str | None = None, instrument_type: Literal["equity", "index"] | None = None):
     """Return the bundled searchable instrument catalogue."""

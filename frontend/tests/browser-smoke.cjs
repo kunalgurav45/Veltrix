@@ -1,9 +1,10 @@
 // Run with node tests/browser-smoke.cjs [path to an installed playwright package].
+// Browser channel defaults to Microsoft Edge; set PW_CHANNEL=chrome (or chromium) to use another.
 const { chromium } = require(process.argv[2] || 'playwright');
 const assert = require('node:assert/strict');
 
 (async () => {
-  const browser = await chromium.launch({ channel: 'msedge', headless: true });
+  const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'msedge', headless: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     const errors = [];

@@ -82,6 +82,7 @@ Other scripts: `npm run build`, `npm run preview`, `npm run lint`.
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/` | Health check |
+| GET | `/health` | Liveness check (`{"status": "ok"}`); never calls the data provider |
 | GET | `/instruments?exchange=NSE` | Bundled instrument catalogue (optional exchange/type filters) |
 | GET | `/search?q=infosys&limit=10` | Search supported catalogue instruments by symbol or company name |
 | GET | `/stock/{ticker}?period=1mo\|3mo\|6mo\|1y\|5y\|max` | Daily OHLCV history (split/dividend adjusted) and currency |
@@ -106,7 +107,8 @@ Frontend unit tests (indicators, chart-data formatting; no browser, no network):
 cd frontend && npm test
 ```
 
-Frontend browser smoke test (uses a mocked API on port 8001 and Microsoft Edge):
+Frontend browser smoke test (uses a mocked API on port 8001 and Microsoft Edge by default;
+set `PW_CHANNEL=chrome` to use Chrome instead):
 
 ```bash
 # terminal 1, from frontend/  (PowerShell shown; use VAR=value on macOS/Linux)
