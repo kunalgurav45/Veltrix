@@ -1,14 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
-import StockSelector from "./components/StockSelector.jsx";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import AnalyticsPanel from "./components/AnalyticsPanel.jsx";
+import SplashScreen from "./components/SplashScreen.jsx";
+import TopBar from "./components/TopBar.jsx";
 import TradingChart from "./components/TradingChart.jsx";
+import VeltrixLogo from "./components/VeltrixLogo.jsx";
+import Watchlist from "./components/Watchlist.jsx";
 import {
-  INDICATORS, RANGES, computeIndicators, forecastLineData, formatPrice, indicatorNotes, intradayViewStart,
+  RANGES, computeIndicators, forecastLineData, formatPrice, indicatorNotes, intradayViewStart,
   normalizeDailyCandles, normalizeIntradayCandles, resolveDailyRange, sliceIndicators,
 } from "./chart/chartData.js";
+import { formatPercent, marketStats, parseWatchlist, quoteFromHistory, technicalSignals } from "./chart/signals.js";
 import "./App.css";
 
 const API = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
-const CHART_TYPES = [["candles", "Candles"], ["line", "Line"], ["area", "Area"]];
+const WATCHLIST_KEY = "veltrixWatchlist";
+const SPLASH_KEY = "veltrixSplashSeen";
 
 async function fetchData(path, signal) {
   const response = await fetch(`${API}${path}`, { signal });
@@ -40,6 +46,21 @@ function App() {
   const [chartTheme, setChartTheme] = useState(() => {
     try { return localStorage.getItem("chartTheme") === "light" ? "light" : "dark"; } catch { return "dark"; }
   });
+  const [watchlist, setWatchlist] = useState(() => {
+    try {
+      const stored = localStorage.getItem(WATCHLIST_KEY);
+      return parseWatchlist(stored === null ? "null" : stored);
+    } catch { return parseWatchlist("null"); }
+  });
+  const [quotes, setQuotes] = useState({});
+  const [quoteRefresh, setQuoteRefresh] = useState(0);
+  const [splash, setSplash] = useState(() => {
+    try { return sessionStorage.getItem(SPLASH_KEY) !== "1"; } catch { return true; }
+  });
+  const hideSplash = useCallback(() => {
+    setSplash(false);
+    try { sessionStorage.setItem(SPLASH_KEY, "1"); } catch { /* storage unavailable */ }
+  }, []);
   const ticker = request?.ticker || "";
   const isIntraday = RANGES.find((range) => range.key === period)?.kind === "intraday";
   const historyReady = Boolean(request && historyResult?.request === request);
@@ -115,6 +136,35 @@ function App() {
     return () => { controller.abort(); clearInterval(timer); };
   }, [request, historyData]);
 
+  useEffect(() => {
+    try { localStorage.setItem(WATCHLIST_KEY, JSON.stringify(watchlist)); } catch { /* storage unavailable */ }
+  }, [watchlist]);
+
+  // Watchlist prices: the latest daily close from the existing /stock endpoint (period=1mo),
+  // two requests at a time to stay gentle with the data provider.
+  const watchKey = watchlist.join(",");
+  useEffect(() => {
+    const controller = new AbortController();
+    const queue = watchKey ? watchKey.split(",") : [];
+    async function worker() {
+      while (queue.length && !controller.signal.aborted) {
+        const symbol = queue.shift();
+        try {
+          const data = await fetchData(`/stock/${encodeURIComponent(symbol)}?period=1mo`, controller.signal);
+          if (controller.signal.aborted) return;
+          const next = quoteFromHistory(data);
+          setQuotes((current) => ({ ...current, [symbol]: next ? { refresh: quoteRefresh, ...next } : { refresh: quoteRefresh, error: "No price history was returned." } }));
+        } catch (error) {
+          if (controller.signal.aborted) return;
+          setQuotes((current) => ({ ...current, [symbol]: { refresh: quoteRefresh, error: error.message } }));
+        }
+      }
+    }
+    worker();
+    worker();
+    return () => controller.abort();
+  }, [watchKey, quoteRefresh]);
+
   function submitSymbol(raw, { exact = false } = {}) {
     let symbol = raw.trim().toUpperCase();
     if (!symbol) return;
@@ -136,6 +186,20 @@ function App() {
     submitSymbol(item.symbol, { exact: true });
   }
 
+  function selectWatchSymbol(symbol) {
+    if (symbol === ticker) return;
+    setTickerInput(symbol);
+    submitSymbol(symbol, { exact: true });
+  }
+
+  const inWatchlist = Boolean(ticker) && watchlist.includes(ticker);
+  function toggleWatchlist() {
+    if (!ticker) return;
+    setWatchlist((current) => (current.includes(ticker) ? current.filter((symbol) => symbol !== ticker) : [...current, ticker].slice(0, 30)));
+  }
+  const removeFromWatchlist = (symbol) => setWatchlist((current) => current.filter((item) => item !== symbol));
+  const toggleIndicator = (key) => setEnabled((current) => ({ ...current, [key]: !current[key] }));
+
   function updateForecast(event) {
     event.preventDefault();
     const days = Number(forecastInput);
@@ -154,6 +218,8 @@ function App() {
   // sliced, so a short range such as 1M still shows correctly warmed-up SMA 50 / MACD.
   const dailyCandles = useMemo(() => normalizeDailyCandles(historyData?.history), [historyData]);
   const dailyIndicators = useMemo(() => computeIndicators(dailyCandles), [dailyCandles]);
+  const stats = useMemo(() => marketStats(dailyCandles), [dailyCandles]);
+  const signals = useMemo(() => technicalSignals(dailyCandles, dailyIndicators), [dailyCandles, dailyIndicators]);
   const intradayCandles = useMemo(() => normalizeIntradayCandles(intradayData?.candles), [intradayData]);
   const intradayIndicators = useMemo(() => computeIndicators(intradayCandles), [intradayCandles]);
 
@@ -204,143 +270,118 @@ function App() {
   }
 
   const chartLabel = `${ticker} ${chartType} chart, ${period}`;
+  const changeTone = stats?.change == null ? "flat" : stats.change >= 0 ? "up" : "down";
 
   return (
-    <div className={`page${ticker ? "" : " page--search-only"}`}>
-      <div className="container">
-        {ticker && <header>
-          <div>
-            <p className="eyebrow">STOCK ANALYTICS</p>
-            <h1>AI Stock Predictor</h1>
-            <p className="subtitle">Explore price history and customize your forecast.</p>
-          </div>
-          <div className="liveBadge">US · NSE · BSE</div>
-        </header>}
+    <div className="terminal">
+      {splash && <SplashScreen onDone={hideSplash} />}
+      <TopBar
+        api={API} market={market} onMarket={setMarket} tickerInput={tickerInput} onTickerInput={setTickerInput}
+        onSubmit={searchStock} onPick={pickInstrument}
+        period={period} onPeriod={(key) => { setPeriod(key); setTablePage(0); }}
+        chartType={chartType} onChartType={setChartType} enabled={enabled} onToggleIndicator={toggleIndicator}
+        chartTheme={chartTheme} onToggleTheme={toggleTheme}
+      />
+      <div className="workspace">
+        <Watchlist symbols={watchlist} quotes={quotes} refresh={quoteRefresh} active={ticker}
+          onSelect={selectWatchSymbol} onRemove={removeFromWatchlist} onRefresh={() => setQuoteRefresh((count) => count + 1)} />
 
-        <form className="search" onSubmit={searchStock}>
-          <select aria-label="Stock market" value={market} onChange={(event) => setMarket(event.target.value)}>
-            <option value="">US / Full ticker</option>
-            <option value=".NS">India · NSE</option>
-            <option value=".BO">India · BSE</option>
-          </select>
-          <StockSelector api={API} market={market} value={tickerInput} onChange={setTickerInput} onPick={pickInstrument}
-            placeholder={market ? "Search RELIANCE, TCS, Infosys..." : "Search AAPL, Reliance, RELIANCE.NS..."} />
-          <button type="submit">Search</button>
-        </form>
-
-        {ticker && <>
-          <section className="cards" aria-label="Stock summary">
-            <div className="card"><span>Stock</span><strong>{ticker}</strong></div>
-            <div className="card"><span>Latest available price {currency && `(${currency})`}</span><strong>{money(currentPrice)}</strong></div>
-            <div className="card">
-              <span>{forecastOptions.days}-weekday forecast (estimate)</span>
-              <strong className={forecastData?.predicted_change_percent >= 0 ? "positive" : "negative"}>
-                {forecastData ? `${forecastData.predicted_change_percent >= 0 ? "+" : ""}${forecastData.predicted_change_percent}%` : "--"}
-              </strong>
-              <small>Estimated change from the latest daily close, not a guaranteed price</small>
-            </div>
-          </section>
-
-          <section className="forecastControls" aria-label="Forecast settings">
-            <form className="toolbar" onSubmit={updateForecast}>
-              <label htmlFor="forecast-days">Forecast length (weekdays)
-                <input id="forecast-days" type="number" min="1" max="30" step="1" required
-                  value={forecastInput} onChange={(event) => setForecastInput(event.target.value)} />
-              </label>
-              <button type="submit">Update forecast</button>
-            </form>
-            <p className="muted">Choose 1–30 weekdays. Weekends are skipped; exchange holidays are not excluded.</p>
-            {!forecastReady && <p role="status" className="muted">Generating {forecastOptions.days}-weekday forecast...</p>}
-            {forecastError && <p role="alert" className="error">Forecast: {forecastError}</p>}
-          </section>
-
-          <section className="chartCard" data-theme={chartTheme}>
-            <div className="chartHeader">
-              <h2>Price chart & forecast estimate</h2>
-              <p>{isIntraday ? "Intraday bars from the data provider" : historyData ? `Available history: ${firstDate} to ${lastDate}` : "Loading available history..."}</p>
-            </div>
-            <div className="periods" role="group" aria-label="Chart range">
-              {RANGES.map(({ key, label }) => <button type="button" key={key} aria-pressed={period === key}
-                onClick={() => { setPeriod(key); setTablePage(0); }}>{label}</button>)}
-            </div>
-            {period === "CUSTOM" && <div className="toolbar dateControls">
-              <label>From<input aria-label="History start date" type="date" min={firstDate} max={lastDate}
-                value={startDate || firstDate} onChange={(event) => { setStartDate(event.target.value); setTablePage(0); }} /></label>
-              <label>To<input aria-label="History end date" type="date" min={startDate || firstDate} max={lastDate}
-                value={endDate || lastDate} onChange={(event) => { setEndDate(event.target.value); setTablePage(0); }} /></label>
-            </div>}
-            <div className="chartToolbar">
-              <div className="segmented" role="group" aria-label="Chart type">
-                {CHART_TYPES.map(([key, label]) => <button type="button" key={key} aria-pressed={chartType === key}
-                  onClick={() => setChartType(key)}>{label}</button>)}
-              </div>
-              <div className="indicatorChips" role="group" aria-label="Indicators">
-                {INDICATORS.map(({ key, label }) => <label key={key} className="chip">
-                  <input type="checkbox" checked={Boolean(enabled[key])}
-                    onChange={() => setEnabled((current) => ({ ...current, [key]: !current[key] }))} />{label}</label>)}
-              </div>
-              <button type="button" className="themeToggle" aria-pressed={chartTheme === "light"} onClick={toggleTheme}>
-                {chartTheme === "dark" ? "Light chart" : "Dark chart"}
-              </button>
-            </div>
-            <div className="chartTools">
-              <label className="checkbox"><input type="checkbox" checked={showForecast}
-                onChange={(event) => setShowForecast(event.target.checked)} /> Show forecast estimate on chart</label>
-              <button type="button" disabled={isIntraday || !visible.length} onClick={downloadHistory}
-                title={isIntraday ? "CSV export is available for daily ranges (1M and longer)" : undefined}>Download history CSV</button>
-            </div>
-            {isIntraday
-              ? intradayError ? <div className="error" role="alert">{intradayError}
-                  <button type="button" className="retry" onClick={() => setIntradayRetry((count) => count + 1)}>Retry</button></div>
-                : !intradayReady ? <div className="loading" role="status">Loading intraday bars...</div>
-                : !visible.length ? <div className="loading">No intraday candles were returned for this range.</div>
-                : <>
-                  <p className="muted rangeSummary">{intradayData.session_dates.join(", ")} · {visible.length.toLocaleString()} bars of {intradayData.interval_label}{currency && ` · ${currency}`} · times are exchange local time</p>
-                  {showForecast && <p className="muted">The forecast is daily, so it is drawn on 1M and longer ranges only.</p>}
-                  <TradingChart candles={visible} indicators={chartModel.indicators} chartType={chartType} enabled={enabled}
-                    themeName={chartTheme} currency={currency} intraday forecast={forecastPoints} datasetKey={datasetKey} label={chartLabel} />
-                  <p className="muted">{intradayData.notice}</p>
-                </>
-              : historyError ? <div className="error" role="alert">{historyError} Search again to retry.</div>
-              : !historyReady ? <div className="loading" role="status">Loading market history...</div>
-              : invalidRange ? <div className="error" role="alert">The start date must be on or before the end date.</div>
-              : !visible.length ? <div className="loading">No trading data in this date range. Choose different dates.</div>
-              : <>
-                <p className="muted rangeSummary">{visible[0].time} to {visible.at(-1).time} · {visible.length.toLocaleString()} daily records{currency && ` · ${currency}`}</p>
-                {showForecast && !includesLatest && <p className="muted">To see the forecast estimate on the chart, choose a range that includes the latest available trading date ({lastDate}).</p>}
-                <TradingChart candles={visible} indicators={chartModel.indicators} chartType={chartType} enabled={enabled}
-                  themeName={chartTheme} currency={currency} intraday={false} forecast={forecastPoints} datasetKey={datasetKey} label={chartLabel} />
-                <p className="muted">Scroll or pinch to zoom and drag to pan. Daily bars are historical and adjusted for splits and dividends. MAX shows the earliest records Yahoo Finance provides, which may begin after listing. Yahoo Finance data is unofficial and may be delayed or incomplete; it is not a real-time feed.</p>
-              </>}
-            {notes.length > 0 && !historyError && (isIntraday ? intradayReady && !intradayError : historyReady && !invalidRange) && (
-              <ul className="indicatorNotes" aria-label="Indicator notes">
-                {notes.map((note) => <li key={note.key} className={note.level === "warn" ? "noteWarn" : "noteInfo"}>{note.text}</li>)}
-              </ul>
-            )}
-            {!isIntraday && historyReady && !historyError && !invalidRange && visible.length > 0 && (
-              <details className="historyTable">
-                <summary>View daily price history ({visible.length.toLocaleString()} records)</summary>
-                <div className="tableScroll">
-                  <table>
-                    <caption>Selected history {currency && `(${currency})`} · oldest first</caption>
-                    <thead><tr>{["Date", "Open", "High", "Low", "Close", "Volume"].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
-                    <tbody>{visible.slice(page * 50, (page + 1) * 50).map((row) => <tr key={row.time}>
-                      <td>{row.time}</td>{["open", "high", "low", "close"].map((field) => <td key={field}>{money(row[field])}</td>)}<td>{row.volume.toLocaleString()}</td>
-                    </tr>)}</tbody>
-                  </table>
+        <main className="center">
+          {!ticker ? (
+            <section className="emptyState" aria-label="Getting started">
+              <VeltrixLogo size={84} />
+              <h2>Welcome to VELTRIX</h2>
+              <p>Pick a symbol from the watchlist or search above to load its chart, indicators and forecast.</p>
+            </section>
+          ) : (
+            <>
+              <section className="symbolBar" aria-label="Stock summary">
+                <div className="symbolMain">
+                  <h2 className="symbolName">{ticker}</h2>
+                  <span className="symbolPrice" aria-label="Latest available price">{money(currentPrice)}</span>
+                  {stats && <span className={`badge badge--${changeTone}`} title="Change of the latest daily bar versus the previous one">{formatPercent(stats.changePercent)}</span>}
+                  {currency && <span className="chip">{currency}</span>}
+                  <span className="chip chip--warn" title="Yahoo Finance data is unofficial and may be delayed or incomplete">Delayed data</span>
                 </div>
-                <div className="pagination">
-                  <button type="button" disabled={page === 0} onClick={() => setTablePage(0)}>First</button>
-                  <button type="button" disabled={page === 0} onClick={() => setTablePage(page - 1)}>Previous</button>
-                  <span>Page {page + 1} of {pageCount}</span>
-                  <button type="button" disabled={page === pageCount - 1} onClick={() => setTablePage(page + 1)}>Next</button>
-                  <button type="button" disabled={page === pageCount - 1} onClick={() => setTablePage(pageCount - 1)}>Last</button>
+                <button type="button" className="btn btn--ghost watchToggle" aria-pressed={inWatchlist} onClick={toggleWatchlist}>
+                  {inWatchlist ? "★ In watchlist" : "☆ Add to watchlist"}
+                </button>
+              </section>
+
+              <section className="chartCard" data-theme={chartTheme}>
+                <div className="chartHeader">
+                  <p>{isIntraday ? "Intraday bars from the data provider" : historyData ? `Available history: ${firstDate} to ${lastDate}` : "Loading available history..."}</p>
+                  <label className="checkbox"><input type="checkbox" checked={showForecast}
+                    onChange={(event) => setShowForecast(event.target.checked)} /> Show forecast estimate on chart</label>
+                  <button type="button" className="btn btn--ghost" disabled={isIntraday || !visible.length} onClick={downloadHistory}
+                    title={isIntraday ? "CSV export is available for daily ranges (1M and longer)" : undefined}>Download history CSV</button>
                 </div>
-              </details>
-            )}
-          </section>
-          <div className="warning">Forecasts are estimates, not guaranteed future prices. The model is experimental and educational, and stock prices cannot be predicted reliably from past prices alone. Do not use this application as financial advice.</div>
-        </>}
+                {period === "CUSTOM" && <div className="dateControls">
+                  <label>From<input aria-label="History start date" type="date" min={firstDate} max={lastDate}
+                    value={startDate || firstDate} onChange={(event) => { setStartDate(event.target.value); setTablePage(0); }} /></label>
+                  <label>To<input aria-label="History end date" type="date" min={startDate || firstDate} max={lastDate}
+                    value={endDate || lastDate} onChange={(event) => { setEndDate(event.target.value); setTablePage(0); }} /></label>
+                </div>}
+                {isIntraday
+                  ? intradayError ? <div className="error" role="alert">{intradayError}
+                      <button type="button" className="retry" onClick={() => setIntradayRetry((count) => count + 1)}>Retry</button></div>
+                    : !intradayReady ? <div className="loading" role="status">Loading intraday bars...</div>
+                    : !visible.length ? <div className="loading">No intraday candles were returned for this range.</div>
+                    : <>
+                      <p className="muted rangeSummary">{intradayData.session_dates.join(", ")} · {visible.length.toLocaleString()} bars of {intradayData.interval_label}{currency && ` · ${currency}`} · times are exchange local time</p>
+                      {showForecast && <p className="muted">The forecast is daily, so it is drawn on 1M and longer ranges only.</p>}
+                      <TradingChart candles={visible} indicators={chartModel.indicators} chartType={chartType} enabled={enabled}
+                        themeName={chartTheme} currency={currency} intraday forecast={forecastPoints} datasetKey={datasetKey} label={chartLabel} />
+                      <p className="muted">{intradayData.notice}</p>
+                    </>
+                  : historyError ? <div className="error" role="alert">{historyError} Search again to retry.</div>
+                  : !historyReady ? <div className="loading" role="status">Loading market history...</div>
+                  : invalidRange ? <div className="error" role="alert">The start date must be on or before the end date.</div>
+                  : !visible.length ? <div className="loading">No trading data in this date range. Choose different dates.</div>
+                  : <>
+                    <p className="muted rangeSummary">{visible[0].time} to {visible.at(-1).time} · {visible.length.toLocaleString()} daily records{currency && ` · ${currency}`}</p>
+                    {showForecast && !includesLatest && <p className="muted">To see the forecast estimate on the chart, choose a range that includes the latest available trading date ({lastDate}).</p>}
+                    <TradingChart candles={visible} indicators={chartModel.indicators} chartType={chartType} enabled={enabled}
+                      themeName={chartTheme} currency={currency} intraday={false} forecast={forecastPoints} datasetKey={datasetKey} label={chartLabel} />
+                    <p className="muted">Scroll or pinch to zoom and drag to pan. Daily bars are historical and adjusted for splits and dividends. MAX shows the earliest records Yahoo Finance provides, which may begin after listing. Yahoo Finance data is unofficial and may be delayed or incomplete; it is not a real-time feed.</p>
+                  </>}
+                {notes.length > 0 && !historyError && (isIntraday ? intradayReady && !intradayError : historyReady && !invalidRange) && (
+                  <ul className="indicatorNotes" aria-label="Indicator notes">
+                    {notes.map((note) => <li key={note.key} className={note.level === "warn" ? "noteWarn" : "noteInfo"}>{note.text}</li>)}
+                  </ul>
+                )}
+              </section>
+
+              {!isIntraday && historyReady && !historyError && !invalidRange && visible.length > 0 && (
+                <details className="historyTable panel">
+                  <summary>View daily price history ({visible.length.toLocaleString()} records)</summary>
+                  <div className="tableScroll">
+                    <table>
+                      <caption>Selected history {currency && `(${currency})`} · oldest first</caption>
+                      <thead><tr>{["Date", "Open", "High", "Low", "Close", "Volume"].map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
+                      <tbody>{visible.slice(page * 50, (page + 1) * 50).map((row) => <tr key={row.time}>
+                        <td>{row.time}</td>{["open", "high", "low", "close"].map((field) => <td key={field}>{money(row[field])}</td>)}<td>{row.volume.toLocaleString()}</td>
+                      </tr>)}</tbody>
+                    </table>
+                  </div>
+                  <div className="pagination">
+                    <button type="button" disabled={page === 0} onClick={() => setTablePage(0)}>First</button>
+                    <button type="button" disabled={page === 0} onClick={() => setTablePage(page - 1)}>Previous</button>
+                    <span>Page {page + 1} of {pageCount}</span>
+                    <button type="button" disabled={page === pageCount - 1} onClick={() => setTablePage(page + 1)}>Next</button>
+                    <button type="button" disabled={page === pageCount - 1} onClick={() => setTablePage(pageCount - 1)}>Last</button>
+                  </div>
+                </details>
+              )}
+            </>
+          )}
+        </main>
+
+        <AnalyticsPanel
+          ticker={ticker} currency={currency} forecastData={forecastData} forecastError={forecastError} days={forecastOptions.days}
+          forecastInput={forecastInput} onForecastInput={setForecastInput} onForecastSubmit={updateForecast}
+          signals={historyReady ? signals : []} stats={historyReady ? stats : null} historyReady={historyReady}
+        />
       </div>
     </div>
   );

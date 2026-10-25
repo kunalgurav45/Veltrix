@@ -1,4 +1,6 @@
-# AI Stock Predictor
+# VELTRIX
+
+VELTRIX (formerly "AI Stock Predictor") is a dark, Kite-style trading terminal UI.
 
 A small stock-analytics app: search a ticker, view historical prices, and see an
 experimental short-term forecast.
@@ -8,6 +10,7 @@ experimental short-term forecast.
 - **Data source:** Yahoo Finance via `yfinance` (unofficial, no API key)
 - **Phase 1:** process-local TTL cache, ticker format validation, and a bundled 122-instrument searchable catalogue.
 - **Phase 2:** candlestick/line/area charts, volume, SMA/EMA/RSI/MACD/Bollinger indicators, 1D-MAX ranges, dark/light chart theme, searchable stock selector.
+- **UI revamp (VELTRIX):** 3-panel terminal layout (watchlist | chart | AI prediction & analytics drawer), gold/charcoal palette, SVG logo and splash screen. Frontend only: no backend route, response shape or forecast logic changed.
 
 > **Disclaimer:** the forecast is experimental and educational. It is a simple
 > linear regression on past prices and is not financial advice.
@@ -29,12 +32,13 @@ stock-prediction-app/
 │   ├── requirements.txt         # pinned direct dependencies
 │   └── requirements.lock.txt    # full pinned snapshot incl. transitive deps
 └── frontend/
-    ├── src/App.jsx              # page: search, cards, range/indicator controls, table, CSV
-    ├── src/components/          # TradingChart.jsx (chart), StockSelector.jsx (search box)
-    ├── src/chart/               # indicators.js, chartData.js, themes.js (pure, unit-tested)
-    ├── src/App.css              # component styles
+    ├── src/App.jsx              # state + data fetching, composes the terminal layout
+    ├── src/components/          # TopBar, Watchlist, AnalyticsPanel, TradingChart, StockSelector,
+    │                            #   VeltrixLogo (SVG), SplashScreen
+    ├── src/chart/               # indicators.js, chartData.js, signals.js, themes.js (pure, unit-tested)
+    ├── src/App.css              # terminal theme + component styles (plain CSS, no Tailwind)
     ├── src/index.css            # global base styles
-    ├── tests/*.test.mjs         # indicator + chart-data unit tests (node --test)
+    ├── tests/*.test.mjs         # indicator, chart-data and signals unit tests (node --test)
     ├── tests/browser-smoke.cjs  # Playwright smoke test (mocked API)
     ├── package.json / package-lock.json
     └── .env.example             # VITE_API_URL
@@ -119,6 +123,28 @@ npm install --no-save playwright
 node tests/browser-smoke.cjs
 ```
 
+## The VELTRIX interface
+
+- **Top bar:** logo, market + symbol search, timeframes (1D, 1W, 1M, 3M, 1Y, MAX; 6M, 5Y and
+  Custom dates are under *More*), chart type (Candles / Line / Area), indicator switches,
+  and the chart light/dark toggle.
+- **Left, watchlist:** AAPL, MSFT, RELIANCE.NS, TCS.BO, INFY.NS and HDFCBANK.NS by default.
+  Each row shows the latest **daily close** and its change versus the previous close,
+  loaded from the existing `/stock/{ticker}?period=1mo` endpoint (two requests at a time;
+  refresh with the ↻ button). Click a row to load it into the chart. Use "☆ Add to
+  watchlist" above the chart to add the active symbol; × removes one. The list is kept in
+  the browser's `localStorage`.
+- **Centre:** candlestick / line / area chart with volume, overlays and RSI / MACD panes.
+- **Right, AI prediction & market analytics:** the `/predict` forecast (change %, target,
+  forecast length control, forecast path), a **Bullish / Neutral / Bearish** label (forecast
+  change of at least +0.5% / within ±0.5% / at most -0.5%), rule-based trend signals from the
+  latest daily bar (price vs SMA 20/50, SMA 20 vs SMA 50, RSI 14, MACD vs signal), and summary
+  figures (last close, change vs prior bar, 52W or N-day high/low, 20-day average volume).
+- **No confidence score:** `/predict` returns no probability or confidence interval, so none
+  is shown. "Signal agreement" is only a count of how many directional indicator readings
+  point the same way as the forecast; it is not a probability.
+- **Splash:** shown once per browser session; click, Enter or Esc skips it.
+
 ## How the charts work
 
 - **Ranges:** 1D and 1W use intraday bars (`/intraday`); 1M, 3M, 6M, 1Y, 5Y, MAX and
@@ -142,7 +168,8 @@ node tests/browser-smoke.cjs
 - Prices are **not real-time**: Yahoo data is unofficial and typically delayed;
   the UI polls rather than streams.
 - 1D/1W availability depends on Yahoo: some instruments (many indices, thinly traded or newly listed stocks) return no intraday bars, and 1W uses 15-minute bars from roughly the last month.
-- The chart theme toggle styles the chart card only; the rest of the page stays dark.
+- The chart theme toggle styles the chart card only; the rest of the terminal stays dark.
+- Watchlist prices are daily closes fetched on load and on refresh, not streaming quotes.
 - Forecast skips weekends only (exchange holidays are not excluded) and has no
   accuracy metrics or confidence interval yet.
 - A short-lived, process-local TTL cache reduces repeated Yahoo requests; cache entries are lost on restart and multiple workers do not share them.

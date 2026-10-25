@@ -1,23 +1,24 @@
-// Colours for the chart canvas. The surrounding card is styled in App.css via
-// the same `data-theme` value.
+// Colours for the chart canvas (VELTRIX palette: Kite-style charcoal, green/red
+// candles, gold accent). The surrounding card is styled in App.css via the same
+// `data-theme` value.
 export const THEMES = {
   dark: {
-    background: "#0f1626", text: "#aab4c8", grid: "#1d2740", border: "#2a3550",
-    crosshair: "#7d8aa6", up: "#22c55e", down: "#ef4444",
-    upVolume: "rgba(34,197,94,0.45)", downVolume: "rgba(239,68,68,0.45)",
-    line: "#38bdf8", areaTop: "rgba(56,189,248,0.35)", areaBottom: "rgba(56,189,248,0.02)",
-    forecast: "#c084fc",
+    background: "#12151a", text: "#9aa0ac", grid: "#1c2029", border: "#2a2e39",
+    crosshair: "#6c7384", up: "#089981", down: "#f23645",
+    upVolume: "rgba(8,153,129,0.45)", downVolume: "rgba(242,54,69,0.45)",
+    line: "#d4af37", areaTop: "rgba(212,175,55,0.30)", areaBottom: "rgba(212,175,55,0.02)",
+    forecast: "#5b9cf5",
   },
   light: {
-    background: "#ffffff", text: "#475569", grid: "#e5e9f0", border: "#cbd5e1",
-    crosshair: "#64748b", up: "#16a34a", down: "#dc2626",
-    upVolume: "rgba(22,163,74,0.40)", downVolume: "rgba(220,38,38,0.40)",
-    line: "#0369a1", areaTop: "rgba(3,105,161,0.30)", areaBottom: "rgba(3,105,161,0.02)",
-    forecast: "#7e22ce",
+    background: "#ffffff", text: "#4a5060", grid: "#eceef2", border: "#d5d8df",
+    crosshair: "#8a90a0", up: "#089981", down: "#f23645",
+    upVolume: "rgba(8,153,129,0.40)", downVolume: "rgba(242,54,69,0.40)",
+    line: "#b8901f", areaTop: "rgba(184,144,31,0.28)", areaBottom: "rgba(184,144,31,0.02)",
+    forecast: "#2563eb",
   },
 };
 
 export const INDICATOR_COLORS = {
-  sma20: "#f59e0b", sma50: "#3b82f6", ema20: "#a855f7",
-  bollinger: "#94a3b8", rsi14: "#8b5cf6", macd: "#2563eb", macdSignal: "#f97316",
+  sma20: "#f39c12", sma50: "#4aa3ff", ema20: "#c77dff",
+  bollinger: "#8a94a6", rsi14: "#d4af37", macd: "#4aa3ff", macdSignal: "#f39c12",
 };

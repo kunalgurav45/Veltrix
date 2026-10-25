@@ -1,68 +1,43 @@
 /*
- * Global base styles (dark-only app).
- *
- * This replaces the leftover Vite starter-template CSS (light/dark theme
- * variables, 1126px bordered #root, demo h1/h2/code styles). Only the
- * declarations that actually took effect in the UI were kept, so the current
- * look is unchanged. Component styles live in App.css, which loads after this
- * file and still owns `body`, `#root { width; border }`, h1 sizing, etc.
+ * Global base styles for VELTRIX (dark-only terminal).
+ * Component styles live in App.css, which loads after this file.
  */
-
 :root {
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
+  --sans: Inter, "Segoe UI", Roboto, system-ui, -apple-system, Arial, sans-serif;
+  font: 16px/1.4 var(--sans);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-
-  /* The app is dark-only; keeps scrollbars/overscroll consistent with it. */
   color-scheme: dark;
-  background: #080b12;
+  background: #12151a;
 }
 
-@media (max-width: 1024px) {
-  :root {
-    font-size: 16px;
-  }
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
-/* Intentional: the current UI centers text by default; components that need
-   left alignment opt out (e.g. .forecastControls, .historyTable). */
+body {
+  margin: 0;
+}
+
 #root {
-  max-width: 100%;
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  text-align: center;
+  width: 100%;
 }
 
 h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-}
-
-h1 {
-  letter-spacing: -1.68px;
-}
-
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-}
-
-@media (max-width: 1024px) {
-  h2 {
-    font-size: 20px;
-  }
-}
-
-p {
+h2,
+h3,
+p,
+dl,
+dd {
   margin: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
 }

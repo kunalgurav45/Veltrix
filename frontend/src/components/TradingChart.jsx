@@ -8,7 +8,7 @@ import {
 } from "../chart/chartData.js";
 import { INDICATOR_COLORS, THEMES } from "../chart/themes.js";
 
-const MAIN_HEIGHT = 420;
+const MAIN_HEIGHT = 460;
 const PANEL_HEIGHT = 150;
 
 const overlayOptions = (color, extra = {}) => ({
