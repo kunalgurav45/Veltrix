@@ -8,6 +8,7 @@ export const THEMES = {
     upVolume: "rgba(8,153,129,0.45)", downVolume: "rgba(242,54,69,0.45)",
     line: "#d4af37", areaTop: "rgba(212,175,55,0.30)", areaBottom: "rgba(212,175,55,0.02)",
     forecast: "#5b9cf5",
+    baselineUpFill: ["rgba(8,153,129,0.32)", "rgba(8,153,129,0.04)"], baselineDownFill: ["rgba(242,54,69,0.04)", "rgba(242,54,69,0.32)"],
   },
   light: {
     background: "#ffffff", text: "#4a5060", grid: "#eceef2", border: "#d5d8df",
@@ -15,6 +16,7 @@ export const THEMES = {
     upVolume: "rgba(8,153,129,0.40)", downVolume: "rgba(242,54,69,0.40)",
     line: "#b8901f", areaTop: "rgba(184,144,31,0.28)", areaBottom: "rgba(184,144,31,0.02)",
     forecast: "#2563eb",
+    baselineUpFill: ["rgba(8,153,129,0.28)", "rgba(8,153,129,0.04)"], baselineDownFill: ["rgba(242,54,69,0.04)", "rgba(242,54,69,0.28)"],
   },
 };
 

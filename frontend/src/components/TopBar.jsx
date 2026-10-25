@@ -2,6 +2,7 @@ import StockSelector from "./StockSelector.jsx";
 import VeltrixLogo from "./VeltrixLogo.jsx";
 import { INDICATORS } from "../chart/chartData.js";
 import { TIMEFRAMES } from "../chart/timeframes.js";
+import { ADVANCED_CHART_TYPES, isAdvancedChartType } from "../chart/advancedCharts.js";
 
 const MAIN_RANGES = ["1D", "1W", "1M", "3M", "1Y", "MAX"];
 const MORE_RANGES = [["6M", "6M"], ["5Y", "5Y"], ["CUSTOM", "Custom dates"]];
@@ -50,10 +51,15 @@ export default function TopBar({
             {TIMEFRAMES.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
           </select>
         </div>
-        <div className="segmented" role="group" aria-label="Chart type">
+        <div className="segmented periods" role="group" aria-label="Chart type">
           {CHART_TYPES.map(([key, label]) => (
             <button type="button" key={key} aria-pressed={chartType === key} onClick={() => onChartType(key)}>{label}</button>
           ))}
+          <select aria-label="More chart types" value={isAdvancedChartType(chartType) ? chartType : ""}
+            onChange={(event) => { if (event.target.value) onChartType(event.target.value); }}>
+            <option value="">More</option>
+            {ADVANCED_CHART_TYPES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
         </div>
         <div className="indicatorSwitches" role="group" aria-label="Indicators">
           {INDICATORS.map(({ key, label }) => (

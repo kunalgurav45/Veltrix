@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AreaSeries, CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSeries, LineStyle, createChart,
+  AreaSeries, BaselineSeries, CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSeries, LineStyle, createChart,
 } from "lightweight-charts";
 import {
   buildLegend, candleSeriesData, formatChartTime, formatNumber, formatPrice, histogramData, indicatorLineData,
   lineSeriesData, normalizeTimeKey, supertrendSeriesData, volumeSeriesData,
 } from "../chart/chartData.js";
 import { INDICATOR_COLORS, THEMES } from "../chart/themes.js";
+import {
+  baselineReference, heikinAshiCandles, renkoBricks, renkoIndexFromTime, renkoSeriesData,
+} from "../chart/advancedCharts.js";
 
 const MAIN_HEIGHT = 460;
 const PANEL_HEIGHT = 150;
@@ -15,8 +18,29 @@ const overlayOptions = (color, extra = {}) => ({
   color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...extra,
 });
 
+const shortTime = (time) => {
+  const [day, month, year, clock] = formatChartTime(time).split(" ");
+  return clock ? `${day} ${month} ${clock}` : `${day} ${month} ${year}`;
+};
+
+/** Hover legend for Renko: the brick under the cursor (or the latest brick) and the box size. */
+function renkoLegend(renko, hoveredBrick, candles, currency) {
+  const brick = hoveredBrick || renko.bricks.at(-1);
+  if (!brick) return candles.length ? { title: "Renko: not enough price movement for a brick", ohlc: [], volume: null, change: null, studies: [] } : null;
+  return {
+    title: `Renko box ${formatNumber(renko.boxSize, currency)} · ${formatChartTime(brick.time)}`,
+    ohlc: [
+      { label: "O", value: formatPrice(brick.open, currency) }, { label: "H", value: formatPrice(brick.high, currency) },
+      { label: "L", value: formatPrice(brick.low, currency) }, { label: "C", value: formatPrice(brick.close, currency) },
+    ],
+    volume: null,
+    change: { text: brick.direction === 1 ? "Up brick" : "Down brick", tone: brick.direction === 1 ? "up" : "down" },
+    studies: [],
+  };
+}
+
 /**
- * Candlestick / line / area chart with volume, overlays (SMA, EMA, Bollinger, Supertrend)
+ * Candlestick / line / area / Heikin-Ashi / Renko / baseline chart with volume, overlays (SMA, EMA, Bollinger, Supertrend)
  * and separate RSI / MACD panes. The chart is rebuilt whenever its inputs change;
  * the zoom level is kept while the same dataset stays on screen.
  */
@@ -27,7 +51,12 @@ export default function TradingChart({
   const savedRange = useRef({ key: "", range: null });
   const [hoverTime, setHoverTime] = useState(null);
 
-  const panelCount = (enabled.rsi14 ? 1 : 0) + (enabled.macd ? 1 : 0);
+  const isRenko = chartType === "renko";
+  const haCandles = useMemo(() => (chartType === "heikinashi" ? heikinAshiCandles(candles) : null), [chartType, candles]);
+  const renko = useMemo(() => (isRenko ? renkoBricks(candles) : null), [isRenko, candles]);
+  const baseline = useMemo(() => (chartType === "baseline" ? baselineReference(candles) : null), [chartType, candles]);
+
+  const panelCount = isRenko ? 0 : (enabled.rsi14 ? 1 : 0) + (enabled.macd ? 1 : 0);
   const height = MAIN_HEIGHT + panelCount * PANEL_HEIGHT;
   const indexByTime = useMemo(() => new Map(candles.map((candle, index) => [candle.time, index])), [candles]);
   const forecastByTime = useMemo(() => new Map(forecast.map((point) => [point.time, point.value])), [forecast]);
@@ -50,12 +79,38 @@ export default function TradingChart({
         horzLine: { color: theme.crosshair, labelBackgroundColor: theme.border },
       },
       rightPriceScale: { borderColor: theme.border },
-      timeScale: { borderColor: theme.border, timeVisible: intraday, secondsVisible: false, rightOffset: 4 },
-      localization: { priceFormatter: (price) => formatNumber(price, currency), timeFormatter: formatChartTime },
+      timeScale: {
+        borderColor: theme.border, timeVisible: intraday, secondsVisible: false, rightOffset: 4,
+        // Renko bricks sit on synthetic evenly spaced slots; label them with the bar that built each brick.
+        ...(renko ? { tickMarkFormatter: (time) => { const brick = renko.bricks[renkoIndexFromTime(time)]; return brick ? shortTime(brick.time) : ""; } } : {}),
+      },
+      localization: {
+        priceFormatter: (price) => formatNumber(price, currency),
+        timeFormatter: renko ? (time) => { const brick = renko.bricks[renkoIndexFromTime(time)]; return brick ? formatChartTime(brick.time) : ""; } : formatChartTime,
+      },
     });
 
+    const candleOptions = {
+      upColor: theme.up, downColor: theme.down, wickUpColor: theme.up, wickDownColor: theme.down, borderVisible: false,
+    };
     let main;
-    if (chartType === "line") {
+    if (renko) {
+      main = chart.addSeries(CandlestickSeries, { ...candleOptions, wickVisible: false });
+      main.setData(renkoSeriesData(renko.bricks));
+    } else if (chartType === "heikinashi") {
+      main = chart.addSeries(CandlestickSeries, candleOptions);
+      main.setData(candleSeriesData(haCandles));
+    } else if (chartType === "baseline") {
+      main = chart.addSeries(BaselineSeries, {
+        baseValue: { type: "price", price: baseline ?? candles[0].close }, lineWidth: 2,
+        topLineColor: theme.up, topFillColor1: theme.baselineUpFill[0], topFillColor2: theme.baselineUpFill[1],
+        bottomLineColor: theme.down, bottomFillColor1: theme.baselineDownFill[0], bottomFillColor2: theme.baselineDownFill[1],
+      });
+      main.setData(lineSeriesData(candles));
+      if (baseline !== null) {
+        main.createPriceLine({ price: baseline, color: theme.crosshair, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: "Base" });
+      }
+    } else if (chartType === "line") {
       main = chart.addSeries(LineSeries, { color: theme.line, lineWidth: 2 });
       main.setData(lineSeriesData(candles));
     } else if (chartType === "area") {
@@ -68,52 +123,55 @@ export default function TradingChart({
       main.setData(candleSeriesData(candles));
     }
 
-    if (enabled.volume) {
-      const volume = chart.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "", lastValueVisible: false, priceLineVisible: false });
-      volume.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-      volume.setData(volumeSeriesData(candles, theme.upVolume, theme.downVolume));
-      main.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: 0.2 } });
-    }
-
-    for (const key of ["sma20", "sma50", "ema20"]) {
-      if (!enabled[key]) continue;
-      chart.addSeries(LineSeries, overlayOptions(INDICATOR_COLORS[key], { lineWidth: 2 })).setData(indicatorLineData(candles, indicators[key]));
-    }
-    if (enabled.bollinger) {
-      const { upper, middle, lower } = indicators.bollinger;
-      chart.addSeries(LineSeries, overlayOptions(INDICATOR_COLORS.bollinger)).setData(indicatorLineData(candles, upper));
-      chart.addSeries(LineSeries, overlayOptions(INDICATOR_COLORS.bollinger, { lineStyle: LineStyle.Dashed })).setData(indicatorLineData(candles, middle));
-      chart.addSeries(LineSeries, overlayOptions(INDICATOR_COLORS.bollinger)).setData(indicatorLineData(candles, lower));
-    }
-    if (enabled.supertrend) {
-      const { up, down } = supertrendSeriesData(candles, indicators.supertrend);
-      chart.addSeries(LineSeries, overlayOptions(theme.up, { lineWidth: 2 })).setData(up);
-      chart.addSeries(LineSeries, overlayOptions(theme.down, { lineWidth: 2 })).setData(down);
-    }
-    if (forecast.length) {
-      chart.addSeries(LineSeries, overlayOptions(theme.forecast, { lineWidth: 2, lineStyle: LineStyle.Dashed })).setData(forecast);
-    }
-
-    let pane = 1;
-    if (enabled.rsi14) {
-      const rsiSeries = chart.addSeries(LineSeries, {
-        color: INDICATOR_COLORS.rsi14, lineWidth: 2, priceLineVisible: false,
-        autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
-      }, pane);
-      rsiSeries.setData(indicatorLineData(candles, indicators.rsi14));
-      for (const price of [70, 30]) {
-        rsiSeries.createPriceLine({ price, color: theme.crosshair, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: "" });
+    // Renko bricks have no per-bar time, so volume, overlays, forecast and indicator panes are skipped.
+    if (!renko) {
+      if (enabled.volume) {
+        const volume = chart.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "", lastValueVisible: false, priceLineVisible: false });
+        volume.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+        volume.setData(volumeSeriesData(candles, theme.upVolume, theme.downVolume));
+        main.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: 0.2 } });
       }
-      pane += 1;
-    }
-    if (enabled.macd) {
-      const { macd, signal, histogram } = indicators.macd;
-      chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, pane)
-        .setData(histogramData(candles, histogram, theme.upVolume, theme.downVolume));
-      chart.addSeries(LineSeries, { color: INDICATOR_COLORS.macd, lineWidth: 2, priceLineVisible: false, lastValueVisible: false }, pane)
-        .setData(indicatorLineData(candles, macd));
-      chart.addSeries(LineSeries, { color: INDICATOR_COLORS.macdSignal, lineWidth: 2, priceLineVisible: false, lastValueVisible: false }, pane)
-        .setData(indicatorLineData(candles, signal));
+
+      for (const key of ["sma20", "sma50", "ema20"]) {
+        if (!enabled[key]) continue;
+        chart.addSeries(LineSeries, overlayOptions(INDICATOR_COLORS[key], { lineWidth: 2 })).setData(indicatorLineData(candles, indicators[key]));
+      }
+      if (enabled.bollinger) {
+        const { upper, middle, lower } = indicators.bollinger;
+        chart.addSeries(LineSeries, overlayOptions(INDICATOR_COLORS.bollinger)).setData(indicatorLineData(candles, upper));
+        chart.addSeries(LineSeries, overlayOptions(INDICATOR_COLORS.bollinger, { lineStyle: LineStyle.Dashed })).setData(indicatorLineData(candles, middle));
+        chart.addSeries(LineSeries, overlayOptions(INDICATOR_COLORS.bollinger)).setData(indicatorLineData(candles, lower));
+      }
+      if (enabled.supertrend) {
+        const { up, down } = supertrendSeriesData(candles, indicators.supertrend);
+        chart.addSeries(LineSeries, overlayOptions(theme.up, { lineWidth: 2 })).setData(up);
+        chart.addSeries(LineSeries, overlayOptions(theme.down, { lineWidth: 2 })).setData(down);
+      }
+      if (forecast.length) {
+        chart.addSeries(LineSeries, overlayOptions(theme.forecast, { lineWidth: 2, lineStyle: LineStyle.Dashed })).setData(forecast);
+      }
+
+      let pane = 1;
+      if (enabled.rsi14) {
+        const rsiSeries = chart.addSeries(LineSeries, {
+          color: INDICATOR_COLORS.rsi14, lineWidth: 2, priceLineVisible: false,
+          autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
+        }, pane);
+        rsiSeries.setData(indicatorLineData(candles, indicators.rsi14));
+        for (const price of [70, 30]) {
+          rsiSeries.createPriceLine({ price, color: theme.crosshair, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: "" });
+        }
+        pane += 1;
+      }
+      if (enabled.macd) {
+        const { macd, signal, histogram } = indicators.macd;
+        chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, pane)
+          .setData(histogramData(candles, histogram, theme.upVolume, theme.downVolume));
+        chart.addSeries(LineSeries, { color: INDICATOR_COLORS.macd, lineWidth: 2, priceLineVisible: false, lastValueVisible: false }, pane)
+          .setData(indicatorLineData(candles, macd));
+        chart.addSeries(LineSeries, { color: INDICATOR_COLORS.macdSignal, lineWidth: 2, priceLineVisible: false, lastValueVisible: false }, pane)
+          .setData(indicatorLineData(candles, signal));
+      }
     }
 
     try {
@@ -124,23 +182,31 @@ export default function TradingChart({
 
     chart.subscribeCrosshairMove((param) => setHoverTime(param.time === undefined ? null : normalizeTimeKey(param.time)));
 
+    const rangeKey = renko ? `${datasetKey}|renko` : datasetKey; // brick slots differ from bar slots
     const saved = savedRange.current;
-    if (saved.key === datasetKey && saved.range) chart.timeScale().setVisibleLogicalRange(saved.range);
+    if (saved.key === rangeKey && saved.range) chart.timeScale().setVisibleLogicalRange(saved.range);
     else chart.timeScale().fitContent();
 
     return () => {
-      try { savedRange.current = { key: datasetKey, range: chart.timeScale().getVisibleLogicalRange() }; } catch { /* chart already gone */ }
+      try { savedRange.current = { key: rangeKey, range: chart.timeScale().getVisibleLogicalRange() }; } catch { /* chart already gone */ }
       chart.remove();
     };
-  }, [candles, indicators, chartType, enabled, themeName, currency, intraday, forecast, datasetKey]);
+  }, [candles, indicators, chartType, enabled, themeName, currency, intraday, forecast, datasetKey, haCandles, renko, baseline]);
 
-  const hovered = hoverTime !== null && indexByTime.has(hoverTime) ? indexByTime.get(hoverTime) : null;
-  const forecastValue = hovered === null && hoverTime !== null ? forecastByTime.get(hoverTime) : undefined;
+  const renkoHover = renko && typeof hoverTime === "number" ? renko.bricks[renkoIndexFromTime(hoverTime)] : null;
+  const hovered = !renko && hoverTime !== null && indexByTime.has(hoverTime) ? indexByTime.get(hoverTime) : null;
+  const forecastValue = !renko && hovered === null && hoverTime !== null ? forecastByTime.get(hoverTime) : undefined;
   const activeIndex = hovered ?? candles.length - 1;
-  const legend = buildLegend({
-    candle: candles[activeIndex], previousClose: activeIndex > 0 ? candles[activeIndex - 1].close : null,
+  const legendSource = haCandles || candles; // Heikin-Ashi shows its own smoothed OHLC; volume is the real one
+  let legend = renko ? renkoLegend(renko, renkoHover, candles, currency) : buildLegend({
+    candle: legendSource[activeIndex], previousClose: activeIndex > 0 ? legendSource[activeIndex - 1].close : null,
     indicators, index: activeIndex, enabled, currency,
   });
+  if (legend && haCandles) legend = { ...legend, title: `Heikin-Ashi ${legend.title}` };
+  if (legend && baseline !== null && !renko && chartType === "baseline") {
+    const diff = ((candles[activeIndex].close - baseline) / baseline) * 100;
+    legend = { ...legend, change: { text: `${diff >= 0 ? "+" : ""}${diff.toFixed(2)}% vs base ${formatPrice(baseline, currency)}`, tone: diff >= 0 ? "up" : "down" } };
+  }
 
   return (
     <div className="tvChartWrap" style={{ height }}>
@@ -158,7 +224,7 @@ export default function TradingChart({
               <p className="tvLegendRow">
                 <strong>{legend.title}</strong>
                 {legend.ohlc.map((item) => <span key={item.label}>{item.label} <b>{item.value}</b></span>)}
-                <span>Vol <b>{legend.volume}</b></span>
+                {legend.volume != null && <span>Vol <b>{legend.volume}</b></span>}
                 {legend.change && <span className={legend.change.tone === "up" ? "positive" : "negative"}>{legend.change.text}</span>}
               </p>
               {legend.studies.map((study) => (
