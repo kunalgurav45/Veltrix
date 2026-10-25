@@ -1,0 +1,65 @@
+/* VELTRIX paper trading — scoped under .pt, uses the exact theme values requested. */
+.pt { --pt-bg: #16191e; --pt-bg2: #1e222d; --pt-page: #12151a; --pt-border: #2a2e39; --pt-soft: #22262f;
+  --pt-text: #d1d4dc; --pt-strong: #f1f3f6; --pt-muted: #868993; --pt-green: #089981; --pt-red: #f23645; --pt-gold: #f39c12;
+  font-family: Inter, "Segoe UI", Roboto, system-ui, sans-serif; font-size: 13px; color: var(--pt-text); }
+.pt *, .pt *::before, .pt *::after { box-sizing: border-box; }
+.pt button, .pt input { font: inherit; }
+.pt-up { color: var(--pt-green); } .pt-down { color: var(--pt-red); }
+
+.pt-fab { position: fixed; right: 16px; bottom: 16px; z-index: 35; display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px;
+  border: 0; border-radius: 4px; cursor: pointer; font-weight: 700; color: #1a1405; background: linear-gradient(180deg, #f7b53d, var(--pt-gold)); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
+.pt-fab:hover { filter: brightness(1.08); }
+.pt-fabCount { background: #1a1405; color: var(--pt-gold); border-radius: 10px; padding: 0 7px; font-size: 11px; }
+
+.pt-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 35; width: 380px; max-width: 100vw; display: flex; flex-direction: column;
+  background: var(--pt-bg); border-left: 1px solid var(--pt-border); box-shadow: -12px 0 32px rgba(0, 0, 0, 0.55); }
+.pt-head { display: flex; align-items: center; gap: 8px; padding: 12px; border-bottom: 1px solid var(--pt-border); }
+.pt-head h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pt-strong); }
+.pt-tag { padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; color: var(--pt-gold); background: rgba(243, 156, 18, 0.12); border: 1px solid rgba(243, 156, 18, 0.4); }
+.pt-close { margin-left: auto; width: 28px; height: 28px; background: transparent; color: var(--pt-muted); border: 1px solid var(--pt-border); border-radius: 4px; cursor: pointer; }
+.pt-close:hover { color: var(--pt-gold); border-color: var(--pt-gold); }
+.pt-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+
+.pt-wallet { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--pt-border); border: 1px solid var(--pt-border); border-radius: 6px; overflow: hidden; }
+.pt-wallet div { background: var(--pt-bg2); padding: 8px 10px; display: grid; gap: 2px; }
+.pt-wallet span, .pt-label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pt-muted); }
+.pt-wallet strong { color: var(--pt-strong); font-size: 14px; }
+
+.pt-order { background: var(--pt-bg2); border: 1px solid var(--pt-border); border-radius: 6px; padding: 12px; display: grid; gap: 10px; }
+.pt-orderTop { display: flex; justify-content: space-between; gap: 8px; }
+.pt-orderTop > div { display: grid; gap: 2px; } .pt-right { text-align: right; }
+.pt-orderTop strong { color: var(--pt-strong); } .pt-sym { font-size: 15px; }
+.pt-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: var(--pt-page); border: 1px solid var(--pt-border); border-radius: 4px; padding: 2px; }
+.pt-toggle button { background: transparent; color: var(--pt-muted); border: 0; border-radius: 3px; padding: 6px; cursor: pointer; font-weight: 700; display: grid; }
+.pt-toggle small { font-size: 10px; font-weight: 500; }
+.pt-toggle button[aria-pressed="true"] { background: var(--pt-bg2); color: var(--pt-gold); box-shadow: inset 0 -2px 0 var(--pt-gold); }
+.pt-qty { display: grid; gap: 4px; }
+.pt-qty input { background: var(--pt-page); color: var(--pt-strong); border: 1px solid var(--pt-border); border-radius: 4px; padding: 7px 10px; min-height: 34px; }
+.pt-qty input:focus { border-color: var(--pt-gold); outline: none; }
+.pt-est { display: flex; justify-content: space-between; color: var(--pt-muted); } .pt-est strong { color: var(--pt-strong); }
+.pt-buy { border: 0; border-radius: 4px; min-height: 36px; font-weight: 700; cursor: pointer; color: #1a1405; background: linear-gradient(180deg, #f7b53d, var(--pt-gold)); }
+.pt-buy:hover:not(:disabled) { filter: brightness(1.08); }
+.pt-buy:disabled, .pt-square:disabled { opacity: 0.45; cursor: not-allowed; }
+.pt-note { margin: 0; font-size: 12px; color: var(--pt-muted); line-height: 1.5; }
+.pt-msg { margin: 0; font-size: 12px; color: var(--pt-green); background: rgba(8, 153, 129, 0.16); border-radius: 4px; padding: 6px 8px; }
+.pt-msg--bad { color: #ff7b86; background: rgba(242, 54, 69, 0.16); }
+
+.pt-tabs { display: flex; border-bottom: 1px solid var(--pt-border); }
+.pt-tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--pt-muted); padding: 8px 12px; cursor: pointer; font-weight: 600; }
+.pt-tabs button span { margin-left: 5px; font-size: 11px; color: var(--pt-gold); }
+.pt-tabs button[aria-selected="true"] { color: var(--pt-strong); border-bottom-color: var(--pt-gold); }
+.pt-empty { margin: 0; color: var(--pt-muted); text-align: center; padding: 18px 0; }
+.pt-scroll { overflow-x: auto; }
+.pt-table { width: 100%; border-collapse: collapse; }
+.pt-table th { text-align: left; font-size: 11px; font-weight: 600; color: var(--pt-muted); padding: 6px 4px; border-bottom: 1px solid var(--pt-border); white-space: nowrap; }
+.pt-table td { padding: 8px 4px; border-bottom: 1px solid var(--pt-soft); vertical-align: top; font-variant-numeric: tabular-nums; }
+.pt-table small { display: block; color: var(--pt-muted); font-size: 11px; }
+.pt-table b { color: var(--pt-strong); }
+.pt-square { background: transparent; color: var(--pt-red); border: 1px solid var(--pt-red); border-radius: 4px; padding: 4px 8px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+.pt-square:hover:not(:disabled) { background: rgba(242, 54, 69, 0.16); }
+.pt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.pt-foot { margin-top: auto; border-top: 1px solid var(--pt-soft); padding-top: 8px; display: grid; gap: 8px; }
+.pt-foot p { margin: 0; color: #6a6f7c; font-size: 11px; line-height: 1.5; }
+.pt-reset { justify-self: start; background: transparent; color: var(--pt-muted); border: 1px solid var(--pt-border); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+.pt-reset:hover { color: var(--pt-gold); border-color: var(--pt-gold); }
+.pt button:focus-visible, .pt input:focus-visible { outline: 2px solid var(--pt-gold); outline-offset: 2px; }
