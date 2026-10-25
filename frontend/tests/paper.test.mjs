@@ -61,3 +61,72 @@ test("parseState survives corrupt storage", () => {
   const kept = parseState(JSON.stringify({ cash: 500, positions: [{ symbol: "A", product: "XX", qty: 1, avg: 1 }, { symbol: "B", product: "CNC", qty: 2, avg: 3 }] }));
   assert.equal(kept.positions.length, 1);
 });
+
+import { cancelOrder, evaluateOrders, placePending } from "../src/paper/paperLogic.js";
+
+const pend = (state, o) => placePending(state, { symbol: "TCS.NS", product: "CNC", qty: 10, type: "LIMIT", price: 90, ref: 100, ...o });
+
+test("limit below market waits; limit at or above market fills now at the market price", () => {
+  const waiting = pend(initialState(), {});
+  assert.equal(waiting.filled, false);
+  assert.equal(waiting.state.orders.length, 1);
+  assert.equal(waiting.state.cash, STARTING_BALANCE);
+  const now = pend(initialState(), { price: 105 });
+  assert.equal(now.filled, true);
+  assert.equal(now.state.positions[0].avg, 100);
+  assert.equal(now.state.trades[0].via, "LIMIT");
+});
+
+test("limit order fires only once price falls to the limit, at the price seen", () => {
+  const { state } = pend(initialState(), {});
+  assert.equal(evaluateOrders(state, () => 95), state);
+  assert.equal(evaluateOrders(state, () => null), state);
+  const fired = evaluateOrders(state, () => 88);
+  assert.equal(fired.orders.length, 0);
+  assert.equal(fired.positions[0].avg, 88);
+  assert.equal(fired.cash, 100000 - 880);
+});
+
+test("GTT direction comes from where the price is when it is created", () => {
+  const down = pend(initialState(), { type: "GTT", price: 90 }).state.orders[0];
+  const up = pend(initialState(), { type: "GTT", price: 110 }).state.orders[0];
+  assert.equal(down.dir, "down");
+  assert.equal(up.dir, "up");
+  assert.equal(evaluateOrders({ ...initialState(), orders: [up] }, () => 109).orders.length, 1);
+  const hit = evaluateOrders({ ...initialState(), orders: [up] }, () => 112);
+  assert.equal(hit.orders.length, 0);
+  assert.equal(hit.positions[0].avg, 112);
+  assert.equal(hit.trades[0].via, "GTT");
+});
+
+test("pending order validation", () => {
+  assert.ok(pend(initialState(), { type: "GTT", price: 100 }).error);
+  assert.ok(pend(initialState(), { price: 0 }).error);
+  assert.ok(pend(initialState(), { qty: 0 }).error);
+  assert.ok(pend(initialState(), { ref: null }).error);
+  assert.ok(pend(initialState(), { qty: 2000, price: 90 }).error);
+  assert.ok(placePending(initialState(), { symbol: "A", product: "MIS", qty: 1, type: "MARKET", price: 1, ref: 1 }).error);
+});
+
+test("a fired order with too little cash is rejected and logged, not silently dropped", () => {
+  const { state } = pend(initialState(), { qty: 1000, price: 90 });
+  const poor = { ...state, cash: 500 };
+  const out = evaluateOrders(poor, () => 80);
+  assert.equal(out.orders.length, 0);
+  assert.equal(out.positions.length, 0);
+  assert.equal(out.cash, 500);
+  assert.equal(out.trades[0].side, "REJECTED");
+});
+
+test("cancel removes only that order; orders persist through parseState", () => {
+  let { state } = pend(initialState(), {});
+  ({ state } = pend(state, { symbol: "INFY.NS", price: 80 }));
+  const id = state.orders[0].id;
+  assert.notEqual(state.orders[0].id, state.orders[1].id);
+  const cancelled = cancelOrder(state, id).state;
+  assert.equal(cancelled.orders.length, 1);
+  assert.ok(cancelOrder(state, "nope").error);
+  assert.equal(parseState(JSON.stringify(state)).orders.length, 2);
+  assert.equal(parseState(JSON.stringify({ cash: 5 })).orders.length, 0);
+  assert.equal(parseState(JSON.stringify({ cash: 5, orders: [{ id: "x", symbol: "A", product: "MIS", type: "MARKET", dir: "down", qty: 1, price: 1 }] })).orders.length, 0);
+});

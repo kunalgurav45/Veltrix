@@ -20,5 +20,5 @@ export const THEMES = {
 
 export const INDICATOR_COLORS = {
   sma20: "#f39c12", sma50: "#4aa3ff", ema20: "#c77dff",
-  bollinger: "#8a94a6", rsi14: "#d4af37", macd: "#4aa3ff", macdSignal: "#f39c12",
+  bollinger: "#8a94a6", supertrend: "#089981", rsi14: "#d4af37", macd: "#4aa3ff", macdSignal: "#f39c12",
 };

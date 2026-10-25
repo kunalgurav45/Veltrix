@@ -4,7 +4,7 @@ import {
 } from "lightweight-charts";
 import {
   buildLegend, candleSeriesData, formatChartTime, formatNumber, formatPrice, histogramData, indicatorLineData,
-  lineSeriesData, normalizeTimeKey, volumeSeriesData,
+  lineSeriesData, normalizeTimeKey, supertrendSeriesData, volumeSeriesData,
 } from "../chart/chartData.js";
 import { INDICATOR_COLORS, THEMES } from "../chart/themes.js";
 
@@ -16,7 +16,7 @@ const overlayOptions = (color, extra = {}) => ({
 });
 
 /**
- * Candlestick / line / area chart with volume, overlays (SMA, EMA, Bollinger)
+ * Candlestick / line / area chart with volume, overlays (SMA, EMA, Bollinger, Supertrend)
  * and separate RSI / MACD panes. The chart is rebuilt whenever its inputs change;
  * the zoom level is kept while the same dataset stays on screen.
  */
@@ -84,6 +84,11 @@ export default function TradingChart({
       chart.addSeries(LineSeries, overlayOptions(INDICATOR_COLORS.bollinger)).setData(indicatorLineData(candles, upper));
       chart.addSeries(LineSeries, overlayOptions(INDICATOR_COLORS.bollinger, { lineStyle: LineStyle.Dashed })).setData(indicatorLineData(candles, middle));
       chart.addSeries(LineSeries, overlayOptions(INDICATOR_COLORS.bollinger)).setData(indicatorLineData(candles, lower));
+    }
+    if (enabled.supertrend) {
+      const { up, down } = supertrendSeriesData(candles, indicators.supertrend);
+      chart.addSeries(LineSeries, overlayOptions(theme.up, { lineWidth: 2 })).setData(up);
+      chart.addSeries(LineSeries, overlayOptions(theme.down, { lineWidth: 2 })).setData(down);
     }
     if (forecast.length) {
       chart.addSeries(LineSeries, overlayOptions(theme.forecast, { lineWidth: 2, lineStyle: LineStyle.Dashed })).setData(forecast);

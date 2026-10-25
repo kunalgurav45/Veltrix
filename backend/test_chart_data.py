@@ -8,6 +8,7 @@ from chart_data import (
     NoChartData,
     build_intraday_payload,
     classify_provider_error,
+    resolve_intraday_spec,
 )
 
 
@@ -98,6 +99,31 @@ class ProviderErrorTests(unittest.TestCase):
         status, detail = classify_provider_error(ValueError("secret internal path /tmp/x"))
         self.assertEqual(status, 502)
         self.assertNotIn("secret", detail)
+
+
+
+class IntradayIntervalTests(unittest.TestCase):
+    def test_default_spec_is_unchanged(self):
+        self.assertEqual(resolve_intraday_spec("1D"), INTRADAY_RANGES["1D"])
+        self.assertEqual(resolve_intraday_spec("1W", "15m"), INTRADAY_RANGES["1W"])
+
+    def test_chosen_interval_overrides_bar_size_and_fetch_window(self):
+        spec = resolve_intraday_spec("1D", "1h")
+        self.assertEqual((spec["interval"], spec["interval_label"], spec["fetch_period"], spec["sessions"]), ("1h", "1 hour", "1mo", 1))
+        self.assertEqual(resolve_intraday_spec("1W", "5m")["fetch_period"], "1mo")
+        self.assertEqual(resolve_intraday_spec("1D", "15m")["fetch_period"], "5d")
+
+    def test_unknown_interval_or_range_is_rejected(self):
+        with self.assertRaises(ValueError):
+            resolve_intraday_spec("1D", "3m")
+        with self.assertRaises(ValueError):
+            resolve_intraday_spec("1M", "5m")
+
+    def test_payload_reports_the_requested_interval(self):
+        payload = build_intraday_payload(make_frame(), "1D", "1h")
+        self.assertEqual(payload["interval"], "1h")
+        self.assertEqual(payload["interval_label"], "1 hour")
+        self.assertEqual(build_intraday_payload(make_frame(), "1D")["interval"], "5m")
 
 
 if __name__ == "__main__":

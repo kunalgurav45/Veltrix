@@ -1,6 +1,7 @@
 import StockSelector from "./StockSelector.jsx";
 import VeltrixLogo from "./VeltrixLogo.jsx";
 import { INDICATORS } from "../chart/chartData.js";
+import { TIMEFRAMES } from "../chart/timeframes.js";
 
 const MAIN_RANGES = ["1D", "1W", "1M", "3M", "1Y", "MAX"];
 const MORE_RANGES = [["6M", "6M"], ["5Y", "5Y"], ["CUSTOM", "Custom dates"]];
@@ -9,7 +10,7 @@ const CHART_TYPES = [["candles", "Candles"], ["line", "Line"], ["area", "Area"]]
 /** Brand, symbol search, timeframe, chart type and indicator switches. */
 export default function TopBar({
   api, market, onMarket, tickerInput, onTickerInput, onSubmit, onPick,
-  period, onPeriod, chartType, onChartType, enabled, onToggleIndicator, chartTheme, onToggleTheme,
+  period, onPeriod, timeframe, onTimeframe, chartType, onChartType, enabled, onToggleIndicator, chartTheme, onToggleTheme,
 }) {
   return (
     <header className="topbar">
@@ -41,6 +42,12 @@ export default function TopBar({
             onChange={(event) => { if (event.target.value) onPeriod(event.target.value); }}>
             <option value="">More</option>
             {MORE_RANGES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </div>
+        <div className="segmented periods" role="group" aria-label="Bar interval">
+          <select aria-label="Chart timeframe" title="Bar size: 5m, 15m and 1h bars use the 1D or 1W range" value={timeframe}
+            onChange={(event) => onTimeframe(event.target.value)}>
+            {TIMEFRAMES.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
           </select>
         </div>
         <div className="segmented" role="group" aria-label="Chart type">

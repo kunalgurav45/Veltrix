@@ -24,6 +24,36 @@ INTRADAY_RANGES = {
     "1W": {"fetch_period": "1mo", "interval": "15m", "interval_label": "15 minutes", "sessions": 5},
 }
 
+# Optional bar sizes for the intraday ranges. Omitting `interval` keeps the original
+# behaviour (1D -> 5m, 1W -> 15m). The fetch period must reach back far enough to
+# warm up indicators such as SMA 50 before the visible window starts.
+INTRADAY_INTERVALS = {
+    "5m": "5 minutes",
+    "15m": "15 minutes",
+    "1h": "1 hour",
+}
+_FETCH_PERIODS = {
+    ("1D", "5m"): "5d", ("1D", "15m"): "5d", ("1D", "1h"): "1mo",
+    ("1W", "5m"): "1mo", ("1W", "15m"): "1mo", ("1W", "1h"): "1mo",
+}
+
+
+def resolve_intraday_spec(range_key: str, interval: str | None = None) -> dict:
+    """Return the fetch/display spec for a range, optionally with a chosen bar size."""
+    if range_key not in INTRADAY_RANGES:
+        raise ValueError(f"Unsupported intraday range: {range_key}")
+    spec = dict(INTRADAY_RANGES[range_key])
+    if interval is None or interval == spec["interval"]:
+        return spec
+    if interval not in INTRADAY_INTERVALS:
+        raise ValueError(f"Unsupported intraday interval: {interval}")
+    spec.update(
+        interval=interval,
+        interval_label=INTRADAY_INTERVALS[interval],
+        fetch_period=_FETCH_PERIODS[(range_key, interval)],
+    )
+    return spec
+
 
 class NoChartData(Exception):
     """The provider returned no usable candles for the request."""
@@ -36,7 +66,7 @@ def _date_column(frame: pd.DataFrame) -> str:
     raise NoChartData("Provider response has no timestamp column")
 
 
-def build_intraday_payload(frame: pd.DataFrame, range_key: str) -> dict:
+def build_intraday_payload(frame: pd.DataFrame, range_key: str, interval: str | None = None) -> dict:
     """Shape a cleaned intraday frame (see main.clean_history) for the chart.
 
     `time` is the exchange's *wall-clock* time encoded as seconds since the
@@ -44,12 +74,10 @@ def build_intraday_payload(frame: pd.DataFrame, range_key: str) -> dict:
     renders UTC, so axis labels show exchange-local time with no timezone maths
     in the browser. `last_bar_time` carries the real ISO timestamp with offset.
     """
-    if range_key not in INTRADAY_RANGES:
-        raise ValueError(f"Unsupported intraday range: {range_key}")
+    spec = resolve_intraday_spec(range_key, interval)
     if frame is None or frame.empty:
         raise NoChartData("No intraday candles returned")
 
-    spec = INTRADAY_RANGES[range_key]
     column = _date_column(frame)
     data = frame.copy()
     stamps = pd.to_datetime(data[column])

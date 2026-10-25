@@ -10,6 +10,7 @@ import {
   RANGES, computeIndicators, forecastLineData, formatPrice, indicatorNotes, intradayViewStart,
   normalizeDailyCandles, normalizeIntradayCandles, resolveDailyRange, sliceIndicators,
 } from "./chart/chartData.js";
+import { effectiveTimeframe, intervalForPeriod, intervalQuery, periodForTimeframe } from "./chart/timeframes.js";
 import { formatPercent, marketStats, parseWatchlist, quoteFromHistory, technicalSignals } from "./chart/signals.js";
 import "./App.css";
 
@@ -38,6 +39,7 @@ function App() {
   const [intradayRetry, setIntradayRetry] = useState(0);
   const [quote, setQuote] = useState(null);
   const [period, setPeriod] = useState("3M");
+  const [barInterval, setBarInterval] = useState(null); // explicit intraday bar size (5m / 15m / 1h), null = range default
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [showForecast, setShowForecast] = useState(true);
@@ -67,7 +69,7 @@ function App() {
   const historyReady = Boolean(request && historyResult?.request === request);
   const forecastReady = Boolean(request && forecastResult?.request === request && forecastResult?.options === forecastOptions);
   const intradayReady = Boolean(isIntraday && request && intradayResult?.request === request
-    && intradayResult?.range === period && intradayResult?.retry === intradayRetry);
+    && intradayResult?.range === period && intradayResult?.interval === barInterval && intradayResult?.retry === intradayRetry);
   const historyData = historyReady ? historyResult.data : null;
   const forecastData = forecastReady ? forecastResult.data : null;
   const intradayData = intradayReady ? intradayResult.data : null;
@@ -108,15 +110,15 @@ function App() {
   useEffect(() => {
     if (!request || !isIntraday) return undefined;
     const controller = new AbortController();
-    fetchData(`/intraday/${encodeURIComponent(request.ticker)}?range=${period}`, controller.signal)
+    fetchData(`/intraday/${encodeURIComponent(request.ticker)}?range=${period}${intervalQuery(barInterval)}`, controller.signal)
       .then((data) => {
-        if (!controller.signal.aborted) setIntradayResult({ request, range: period, retry: intradayRetry, data });
+        if (!controller.signal.aborted) setIntradayResult({ request, range: period, interval: barInterval, retry: intradayRetry, data });
       })
       .catch((error) => {
-        if (!controller.signal.aborted) setIntradayResult({ request, range: period, retry: intradayRetry, error: error.message });
+        if (!controller.signal.aborted) setIntradayResult({ request, range: period, interval: barInterval, retry: intradayRetry, error: error.message });
       });
     return () => controller.abort();
-  }, [request, period, isIntraday, intradayRetry]);
+  }, [request, period, barInterval, isIntraday, intradayRetry]);
 
   useEffect(() => {
     if (!request || !historyData) return undefined;
@@ -174,6 +176,7 @@ function App() {
     setStartDate("");
     setEndDate("");
     setPeriod("3M");
+    setBarInterval(null);
     setTablePage(0);
   }
 
@@ -211,6 +214,18 @@ function App() {
     const next = chartTheme === "dark" ? "light" : "dark";
     setChartTheme(next);
     try { localStorage.setItem("chartTheme", next); } catch { /* storage unavailable */ }
+  }
+
+  function selectPeriod(key) {
+    setPeriod(key);
+    setBarInterval((current) => intervalForPeriod(current, key));
+    setTablePage(0);
+  }
+
+  function selectTimeframe(key) {
+    setPeriod(periodForTimeframe(key, period));
+    setBarInterval(key === "1D" ? null : key);
+    setTablePage(0);
   }
 
   const money = (value) => formatPrice(value == null ? null : Number(value), currency);
@@ -279,7 +294,7 @@ function App() {
       <TopBar
         api={API} market={market} onMarket={setMarket} tickerInput={tickerInput} onTickerInput={setTickerInput}
         onSubmit={searchStock} onPick={pickInstrument}
-        period={period} onPeriod={(key) => { setPeriod(key); setTablePage(0); }}
+        period={period} onPeriod={selectPeriod} timeframe={effectiveTimeframe(barInterval, period)} onTimeframe={selectTimeframe}
         chartType={chartType} onChartType={setChartType} enabled={enabled} onToggleIndicator={toggleIndicator}
         chartTheme={chartTheme} onToggleTheme={toggleTheme}
       />

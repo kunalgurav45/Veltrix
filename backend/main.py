@@ -20,6 +20,7 @@ from chart_data import (
     NoChartData,
     build_intraday_payload,
     classify_provider_error,
+    resolve_intraday_spec,
 )
 from instruments import load_instruments, search_instruments
 
@@ -202,9 +203,11 @@ def get_stock(
 def get_intraday(
     ticker: str,
     range_key: Annotated[Literal["1D", "1W"], Query(alias="range")] = "1D",
+    interval: Annotated[Literal["5m", "15m", "1h"] | None, Query()] = None,
 ):
     """
     Intraday OHLCV candles for the 1D (5-minute) and 1W (15-minute) chart ranges.
+    The optional `interval` (5m, 15m or 1h) overrides the default bar size.
 
     Data comes from Yahoo Finance and may be delayed or incomplete. Earlier
     sessions are included before `view_start_index` purely so indicators are
@@ -212,12 +215,12 @@ def get_intraday(
     """
 
     ticker = normalize_ticker(ticker)
-    spec = INTRADAY_RANGES[range_key]
+    spec = resolve_intraday_spec(range_key, interval)
 
     try:
         stock = yf.Ticker(ticker)
         raw = fetch_history_cached(ticker, spec["fetch_period"], spec["interval"], auto_adjust=True)
-        payload = build_intraday_payload(clean_history(raw), range_key)
+        payload = build_intraday_payload(clean_history(raw), range_key, interval)
 
     except NoChartData:
         raise HTTPException(

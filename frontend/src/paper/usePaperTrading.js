@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { STORAGE_KEY, initialState, parseState, placeBuy, squareOff, summarize } from "./paperLogic.js";
+import {
+  STORAGE_KEY, cancelOrder, evaluateOrders, initialState, parseState, placeBuy, placePending, squareOff, summarize,
+} from "./paperLogic.js";
 
 const POLL_MS = 30000;
 
@@ -23,7 +25,7 @@ export default function usePaperTrading({ api, activeSymbol, activePrice, quotes
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* storage unavailable */ }
   }, [state]);
 
-  const symbolsKey = [...new Set(state.positions.map((p) => p.symbol))]
+  const symbolsKey = [...new Set([...state.positions, ...state.orders].map((item) => item.symbol))]
     .filter((symbol) => symbol !== activeSymbol).sort().join(",");
 
   useEffect(() => {
@@ -51,10 +53,26 @@ export default function usePaperTrading({ api, activeSymbol, activePrice, quotes
     return polled[symbol] ?? quotes?.[symbol]?.price ?? null;
   }, [activeSymbol, activePrice, polled, quotes]);
 
+  // Pending Limit / GTT orders are checked against every fresh price while the app is open. This is
+  // derived during render (React's "adjust state when inputs change" pattern) rather than in an
+  // effect; evaluateOrders returns the same object when nothing fires, so it settles immediately.
+  const evaluated = useMemo(() => evaluateOrders(state, priceFor), [state, priceFor]);
+  if (evaluated !== state) setState(evaluated);
+
   const summary = useMemo(() => summarize(state, priceFor), [state, priceFor]);
 
   const buy = (order) => {
     const result = placeBuy(state, order);
+    if (result.state) setState(result.state);
+    return result;
+  };
+  const placeOrder = (order) => {
+    const result = placePending(state, order);
+    if (result.state) setState(result.state);
+    return result;
+  };
+  const cancel = (id) => {
+    const result = cancelOrder(state, id);
     if (result.state) setState(result.state);
     return result;
   };
@@ -65,5 +83,5 @@ export default function usePaperTrading({ api, activeSymbol, activePrice, quotes
   };
   const reset = () => setState(initialState());
 
-  return { state, summary, priceFor, buy, close, reset };
+  return { state, summary, priceFor, buy, placeOrder, cancel, close, reset };
 }

@@ -1,6 +1,6 @@
 // Pure helpers that turn API data into chart-ready series. No React, no DOM,
 // no network: everything here is unit-tested with `node --test`.
-import { MIN_BARS, bollinger, ema, macd, rsi, sma } from "./indicators.js";
+import { MIN_BARS, bollinger, ema, macd, rsi, sma, supertrend } from "./indicators.js";
 
 export const RANGES = [
   { key: "1D", label: "1D", kind: "intraday" },
@@ -20,13 +20,14 @@ export const INDICATORS = [
   { key: "sma50", label: "SMA 50" },
   { key: "ema20", label: "EMA 20" },
   { key: "bollinger", label: "Bollinger Bands" },
+  { key: "supertrend", label: "Supertrend" },
   { key: "rsi14", label: "RSI 14" },
   { key: "macd", label: "MACD" },
 ];
 
 export const INDICATOR_LABELS = {
   sma20: "SMA 20", sma50: "SMA 50", ema20: "EMA 20", rsi14: "RSI 14",
-  macd: "MACD (12, 26, 9)", bollinger: "Bollinger Bands (20, 2)",
+  macd: "MACD (12, 26, 9)", bollinger: "Bollinger Bands (20, 2)", supertrend: "Supertrend (10, 3)",
 };
 
 const isNum = (value) => typeof value === "number" && Number.isFinite(value);
@@ -104,6 +105,7 @@ export function computeIndicators(candles) {
   return {
     sma20: sma(closes, 20), sma50: sma(closes, 50), ema20: ema(closes, 20),
     rsi14: rsi(closes, 14), macd: macd(closes, 12, 26, 9), bollinger: bollinger(closes, 20, 2),
+    supertrend: supertrend(candles, 10, 3),
   };
 }
 
@@ -113,6 +115,7 @@ export function sliceIndicators(indicators, start, end) {
     sma20: cut(indicators.sma20), sma50: cut(indicators.sma50), ema20: cut(indicators.ema20), rsi14: cut(indicators.rsi14),
     macd: { macd: cut(indicators.macd.macd), signal: cut(indicators.macd.signal), histogram: cut(indicators.macd.histogram) },
     bollinger: { middle: cut(indicators.bollinger.middle), upper: cut(indicators.bollinger.upper), lower: cut(indicators.bollinger.lower) },
+    supertrend: { line: cut(indicators.supertrend.line), direction: cut(indicators.supertrend.direction) },
   };
 }
 
@@ -130,6 +133,24 @@ export function indicatorLineData(candles, values) {
     if (isNum(values[index])) points.push({ time: candle.time, value: values[index] });
   });
   return points;
+}
+
+/**
+ * Supertrend as two series so each trend gets its own colour. Bars outside a series' trend are
+ * whitespace points ({ time } only), which makes the library break the line instead of joining
+ * the end of one uptrend to the start of the next across a downtrend.
+ */
+export function supertrendSeriesData(candles, supertrendValues) {
+  const up = [];
+  const down = [];
+  candles.forEach((candle, index) => {
+    const value = supertrendValues.line[index];
+    const direction = supertrendValues.direction[index];
+    if (!isNum(value)) return;
+    up.push(direction === 1 ? { time: candle.time, value } : { time: candle.time });
+    down.push(direction === -1 ? { time: candle.time, value } : { time: candle.time });
+  });
+  return { up, down };
 }
 
 export function histogramData(candles, values, upColor, downColor) {
@@ -207,6 +228,12 @@ export function buildLegend({ candle, previousClose = null, indicators, index, e
       studies.push({ key: "bollinger", label: INDICATOR_LABELS.bollinger,
         text: `${text(at(b.upper), currency)} / ${text(at(b.middle), currency)} / ${text(at(b.lower), currency)}` });
     }
+    if (enabled.supertrend) {
+      const st = indicators.supertrend;
+      const dir = st.direction[index];
+      studies.push({ key: "supertrend", label: INDICATOR_LABELS.supertrend,
+        text: `${text(at(st.line), currency)}${dir === 1 ? " · Up" : dir === -1 ? " · Down" : ""}` });
+    }
     if (enabled.macd) {
       const m = indicators.macd;
       studies.push({ key: "macd", label: INDICATOR_LABELS.macd,
@@ -226,7 +253,8 @@ export function buildLegend({ candle, previousClose = null, indicators, index, e
 }
 
 const primaryValues = (key, indicators) => (
-  key === "macd" ? indicators.macd.signal : key === "bollinger" ? indicators.bollinger.upper : indicators[key]
+  key === "macd" ? indicators.macd.signal : key === "bollinger" ? indicators.bollinger.upper
+    : key === "supertrend" ? indicators.supertrend.line : indicators[key]
 );
 
 /** Honest messages when an indicator cannot be drawn (or only partly) for the data we really have. */

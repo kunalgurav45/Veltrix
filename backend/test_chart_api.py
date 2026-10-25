@@ -50,6 +50,16 @@ class IntradayApiTests(unittest.TestCase):
         self.assertEqual(response.json()["interval"], "15m")
         self.stock.history.assert_called_with(period="1mo", interval="15m", auto_adjust=True)
 
+    def test_interval_param_selects_bar_size(self):
+        response = self.client.get("/intraday/AAPL?range=1D&interval=1h")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["interval"], "1h")
+        self.stock.history.assert_called_with(period="1mo", interval="1h", auto_adjust=True)
+
+    def test_unknown_interval_is_rejected_before_the_provider(self):
+        self.assertEqual(self.client.get("/intraday/AAPL?interval=3m").status_code, 422)
+        self.ticker.assert_not_called()
+
     def test_default_range_is_one_day(self):
         self.assertEqual(self.client.get("/intraday/AAPL").json()["range"], "1D")
 

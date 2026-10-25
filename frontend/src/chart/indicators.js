@@ -119,5 +119,51 @@ export function bollinger(values, period = 20, mult = 2) {
   return { middle, upper, lower };
 }
 
+/**
+ * Supertrend (default ATR 10, multiplier 3) as on TradingView: Wilder-smoothed ATR seeded with the
+ * average of the first `period` true ranges, bands at hl2 +/- mult x ATR that only tighten while the
+ * trend holds. `line` is the active band and `direction` is 1 (uptrend, line below price) or -1
+ * (downtrend, line above price). The first value is at index period - 1; its starting direction is
+ * taken from where the close sits against hl2. Bars with non-finite OHLC are left as gaps.
+ */
+export function supertrend(candles, period = 10, mult = 3) {
+  assertPeriod(period);
+  const line = emptyLike(candles);
+  const direction = emptyLike(candles);
+  let previousClose = null;
+  let trSum = 0;
+  let seen = 0;
+  let atr = null;
+  let upper = null;
+  let lower = null;
+  let trend = 0;
+  for (let i = 0; i < candles.length; i += 1) {
+    const { high, low, close } = candles[i] || {};
+    if (![high, low, close].every(isNum)) continue;
+    const trueRange = previousClose === null
+      ? high - low : Math.max(high - low, Math.abs(high - previousClose), Math.abs(low - previousClose));
+    seen += 1;
+    if (seen < period) { trSum += trueRange; previousClose = close; continue; }
+    atr = seen === period ? (trSum + trueRange) / period : (atr * (period - 1) + trueRange) / period;
+    const mid = (high + low) / 2;
+    const basicUpper = mid + mult * atr;
+    const basicLower = mid - mult * atr;
+    if (trend === 0) {
+      upper = basicUpper;
+      lower = basicLower;
+      trend = close > mid ? 1 : -1;
+    } else {
+      upper = basicUpper < upper || previousClose > upper ? basicUpper : upper;
+      lower = basicLower > lower || previousClose < lower ? basicLower : lower;
+      if (trend === -1 && close > upper) trend = 1;
+      else if (trend === 1 && close < lower) trend = -1;
+    }
+    line[i] = trend === 1 ? lower : upper;
+    direction[i] = trend;
+    previousClose = close;
+  }
+  return { line, direction };
+}
+
 /** Bars of history each indicator needs before its first value. */
-export const MIN_BARS = { sma20: 20, sma50: 50, ema20: 20, rsi14: 15, macd: 34, bollinger: 20 };
+export const MIN_BARS = { sma20: 20, sma50: 50, ema20: 20, rsi14: 15, macd: 34, bollinger: 20, supertrend: 10 };

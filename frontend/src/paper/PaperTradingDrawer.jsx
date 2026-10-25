@@ -7,17 +7,23 @@ import "./paper.css";
 const inr = (value) => formatPrice(value, "INR");
 const tone = (value) => (value == null ? "" : value >= 0 ? "pt-up" : "pt-down");
 const signed = (value) => (value == null ? "--" : `${value >= 0 ? "+" : ""}${inr(value)}`);
-const TABS = [["MIS", "Positions"], ["CNC", "Holdings"], ["HISTORY", "History"]];
+const TABS = [["MIS", "Positions"], ["CNC", "Holdings"], ["ORDERS", "Orders"], ["HISTORY", "History"]];
+const ORDER_TYPES = [["MARKET", "Market"], ["LIMIT", "Limit"], ["GTT", "GTT"]];
 
 /**
  * Self-contained Paper Trading drawer. Props come straight from App state:
  *  ticker (active symbol), price (live/latest price), currency, api (backend base URL), quotes (watchlist quotes).
  */
 export default function PaperTradingDrawer({ api, ticker, price, currency, quotes }) {
-  const { state, summary, priceFor, buy, close, reset } = usePaperTrading({ api, activeSymbol: ticker, activePrice: price, quotes });
+  const { state, summary, priceFor, buy, placeOrder, cancel, close, reset } = usePaperTrading({ api, activeSymbol: ticker, activePrice: price, quotes });
   const [open, setOpen] = useState(false);
   const [qty, setQty] = useState("1");
   const [product, setProduct] = useState("MIS");
+  const [orderType, setOrderType] = useState("MARKET");
+  // The typed limit/trigger price belongs to one stock: it reads as empty once another stock is selected.
+  const [priceDraft, setPriceDraft] = useState({ ticker: "", value: "" });
+  const priceInput = priceDraft.ticker === ticker ? priceDraft.value : "";
+  const setPriceInput = (value) => setPriceDraft({ ticker, value });
   const [tab, setTab] = useState("MIS");
   const [message, setMessage] = useState(null);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -37,13 +43,40 @@ export default function PaperTradingDrawer({ api, ticker, price, currency, quote
   if (!ticker) blocked = "Select a stock to place an order.";
   else if (currency !== "INR") blocked = currency ? `Paper wallet is in ₹; ${ticker} trades in ${currency}, so orders are limited to INR stocks.` : "Waiting for the stock's currency...";
   else if (!hasPrice) blocked = "Waiting for a price...";
-  const estCost = validQty && hasPrice ? quantity * ltp : null;
+  const pending = orderType !== "MARKET";
+  const orderPrice = pending ? Number(priceInput) : ltp;
+  const validOrderPrice = Number.isFinite(orderPrice) && orderPrice > 0 && (!pending || priceInput.trim() !== "");
+  const estCost = validQty && validOrderPrice ? quantity * orderPrice : null;
+
+  function chooseOrderType(key) {
+    setOrderType(key);
+    setPriceInput(key !== "MARKET" && hasPrice ? ltp.toFixed(2) : "");
+  }
 
   function submit(event) {
     event.preventDefault();
-    const result = buy({ symbol: ticker, product, qty: quantity, price: ltp });
-    setMessage(result.error ? { bad: true, text: result.error } : { text: `Bought ${quantity} ${ticker} (${product}) at ${inr(ltp)}.` });
-    if (!result.error) setTab(product);
+    if (!pending) {
+      const result = buy({ symbol: ticker, product, qty: quantity, price: ltp });
+      setMessage(result.error ? { bad: true, text: result.error } : { text: `Bought ${quantity} ${ticker} (${product}) at ${inr(ltp)}.` });
+      if (!result.error) setTab(product);
+      return;
+    }
+    const result = placeOrder({ symbol: ticker, product, qty: quantity, type: orderType, price: orderPrice, ref: ltp });
+    if (result.error) { setMessage({ bad: true, text: result.error }); return; }
+    if (result.filled) {
+      setMessage({ text: `Limit price already met: bought ${quantity} ${ticker} (${product}) at ${inr(ltp)}.` });
+      setTab(product);
+    } else {
+      setMessage({ text: orderType === "LIMIT"
+        ? `Limit order placed: buy ${quantity} ${ticker} at ${inr(orderPrice)} or lower.`
+        : `GTT created: buys ${quantity} ${ticker} when the price ${orderPrice < ltp ? "falls to" : "rises to"} ${inr(orderPrice)}.` });
+      setTab("ORDERS");
+    }
+  }
+
+  function cancelPending(order) {
+    const result = cancel(order.id);
+    setMessage(result.error ? { bad: true, text: result.error } : { text: `Cancelled ${order.type} order for ${order.symbol}.` });
   }
 
   function squareOffPosition(position) {
@@ -53,7 +86,7 @@ export default function PaperTradingDrawer({ api, ticker, price, currency, quote
   }
 
   const rows = state.positions.filter((p) => p.product === tab);
-  const legCount = (key) => state.positions.filter((p) => p.product === key).length;
+  const legCount = (key) => (key === "ORDERS" ? state.orders.length : state.positions.filter((p) => p.product === key).length);
 
   if (!open) {
     return (
@@ -93,13 +126,31 @@ export default function PaperTradingDrawer({ api, ticker, price, currency, quote
               </button>
             ))}
           </div>
+          <div className="pt-toggle pt-toggle--3" role="group" aria-label="Order type">
+            {ORDER_TYPES.map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={orderType === key} onClick={() => chooseOrderType(key)}>
+                {label}<small>{key === "MARKET" ? "At LTP" : key === "LIMIT" ? "Price or better" : "Trigger"}</small>
+              </button>
+            ))}
+          </div>
+          {pending && (
+            <label className="pt-qty">
+              <span className="pt-label">{orderType === "LIMIT" ? "Limit price" : "Trigger price"}</span>
+              <input type="number" min="0" step="0.05" inputMode="decimal" value={priceInput} onChange={(event) => setPriceInput(event.target.value)} />
+            </label>
+          )}
           <label className="pt-qty">
             <span className="pt-label">Quantity</span>
             <input type="number" min="1" step="1" inputMode="numeric" value={qty} onChange={(event) => setQty(event.target.value)} />
           </label>
-          <div className="pt-est"><span>Approx. required</span><strong>{estCost == null ? "--" : inr(estCost)}</strong></div>
-          <button type="submit" className="pt-buy" disabled={Boolean(blocked) || !validQty}>BUY {ticker}</button>
+          <div className="pt-est"><span>{pending ? "Required if it fires" : "Approx. required"}</span><strong>{estCost == null ? "--" : inr(estCost)}</strong></div>
+          <button type="submit" className="pt-buy" disabled={Boolean(blocked) || !validQty || !validOrderPrice}>
+            {orderType === "MARKET" ? `BUY ${ticker}` : orderType === "LIMIT" ? "PLACE LIMIT BUY" : "CREATE GTT"}
+          </button>
           {blocked && <p className="pt-note">{blocked}</p>}
+          {pending && <p className="pt-note">{orderType === "LIMIT"
+            ? "Buys when the price is at or below your limit, at the price seen then."
+            : "Buys when the price reaches the trigger, from the side it is on now, at the price seen then."} Orders are checked only while VELTRIX is open, against delayed prices. No funds are held.</p>}
           {message && <p className={message.bad ? "pt-msg pt-msg--bad" : "pt-msg"} role="status">{message.text}</p>}
         </form>
 
@@ -111,13 +162,29 @@ export default function PaperTradingDrawer({ api, ticker, price, currency, quote
           ))}
         </div>
 
-        {tab === "HISTORY" ? (
+        {tab === "ORDERS" ? (
+          state.orders.length === 0 ? <p className="pt-empty">No pending orders.</p> : (
+            <div className="pt-scroll"><table className="pt-table">
+              <thead><tr><th>Order</th><th>Trigger</th><th>LTP</th><th><span className="pt-sr">Action</span></th></tr></thead>
+              <tbody>{state.orders.map((order) => {
+                const live = priceFor(order.symbol);
+                return (
+                  <tr key={order.id}>
+                    <td><b>{order.symbol}</b><small>BUY {order.qty} × {order.product}</small></td>
+                    <td>{order.type === "LIMIT" ? "≤ " : order.dir === "down" ? "↓ " : "↑ "}{inr(order.price)}<small>{order.type}</small></td>
+                    <td>{live ? inr(live) : "--"}</td>
+                    <td><button type="button" className="pt-square" onClick={() => cancelPending(order)}>Cancel</button></td>
+                  </tr>);
+              })}</tbody>
+            </table></div>
+          )
+        ) : tab === "HISTORY" ? (
           state.trades.length === 0 ? <p className="pt-empty">No trades yet.</p> : (
             <div className="pt-scroll"><table className="pt-table">
               <thead><tr><th>Trade</th><th>Qty</th><th>Price</th><th>P&amp;L</th></tr></thead>
               <tbody>{state.trades.map((trade) => (
                 <tr key={trade.id}>
-                  <td><b className={trade.side === "BUY" ? "pt-up" : "pt-down"}>{trade.side}</b> {trade.symbol}<small>{trade.product} · {new Date(trade.time).toLocaleString("en-IN")}</small></td>
+                  <td><b className={trade.side === "BUY" ? "pt-up" : "pt-down"}>{trade.side}</b> {trade.symbol}<small>{trade.product}{trade.via && trade.via !== "MARKET" ? ` · ${trade.via}` : ""}{trade.side === "REJECTED" ? " · insufficient funds" : ""} · {new Date(trade.time).toLocaleString("en-IN")}</small></td>
                   <td>{trade.qty}</td><td>{inr(trade.price)}</td>
                   <td className={tone(trade.pnl)}>{trade.pnl == null ? "--" : signed(trade.pnl)}</td>
                 </tr>))}</tbody>
