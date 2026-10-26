@@ -80,7 +80,8 @@ export default function PaperTradingDrawer({ api, ticker, price, currency, quote
   }
 
   function squareOffPosition(position) {
-    const result = close({ symbol: position.symbol, product: position.product });
+    const livePrice = priceFor(position.symbol);
+    const result = close({ symbol: position.symbol, product: position.product, price: livePrice });
     setMessage(result.error ? { bad: true, text: result.error }
       : { text: `Squared off ${position.symbol}: realised ${signed(result.pnl)}.` });
   }

@@ -63,6 +63,7 @@ export function squareOff(state, { symbol, product, price, now = Date.now() }) {
   const trade = { id: `${now}-${symbol}-S`, time: now, symbol, product, side: "SELL", via: "MARKET", qty: position.qty, price: round4(price), pnl };
   return {
     state: {
+      ...state,
       cash: round2(state.cash + proceeds), realized: round2(state.realized + pnl),
       positions: state.positions.filter((p) => p !== position), trades: [trade, ...state.trades].slice(0, MAX_TRADES),
     },

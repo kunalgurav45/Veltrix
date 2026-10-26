@@ -39,6 +39,14 @@ test("square off returns cash and realises P&L", () => {
   assert.equal(closed.state.trades[0].side, "SELL");
 });
 
+test("square off keeps pending orders so the drawer never loses state.orders", () => {
+  const { state } = buy(initialState(), {});
+  const order = { id: "o1", symbol: "INFY.NS", product: "CNC", type: "LIMIT", dir: "down", qty: 1, price: 50 };
+  const closed = squareOff({ ...state, orders: [order] }, { symbol: "TCS.NS", product: "MIS", price: 105 });
+  assert.deepEqual(closed.state.orders, [order]);
+  assert.ok(Array.isArray(squareOff(state, { symbol: "TCS.NS", product: "MIS", price: 105 }).state.orders));
+});
+
 test("square off at a loss and without a price", () => {
   const { state } = buy(initialState(), {});
   assert.equal(squareOff(state, { symbol: "TCS.NS", product: "MIS", price: 90 }).pnl, -100);

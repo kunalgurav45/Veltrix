@@ -2,11 +2,10 @@ import StockSelector from "./StockSelector.jsx";
 import VeltrixLogo from "./VeltrixLogo.jsx";
 import { INDICATORS } from "../chart/chartData.js";
 import { TIMEFRAMES } from "../chart/timeframes.js";
-import { ADVANCED_CHART_TYPES, isAdvancedChartType } from "../chart/advancedCharts.js";
+import { ADVANCED_CHART_TYPES } from "../chart/advancedCharts.js";
 
-const MAIN_RANGES = ["1D", "1W", "1M", "3M", "1Y", "MAX"];
-const MORE_RANGES = [["6M", "6M"], ["5Y", "5Y"], ["CUSTOM", "Custom dates"]];
-const CHART_TYPES = [["candles", "Candles"], ["line", "Line"], ["area", "Area"]];
+const RANGES = [["1D", "1D"], ["1W", "1W"], ["1M", "1M"], ["3M", "3M"], ["6M", "6M"], ["1Y", "1Y"], ["5Y", "5Y"], ["MAX", "MAX"], ["CUSTOM", "Custom"]];
+const CHART_TYPES = [["candles", "Candles"], ["line", "Line"], ["area", "Area"], ...ADVANCED_CHART_TYPES];
 
 /** Brand, symbol search, timeframe, chart type and indicator switches. */
 export default function TopBar({
@@ -36,14 +35,9 @@ export default function TopBar({
       </div>
       <div className="topbarRow topbarRow--tools">
         <div className="segmented periods" role="group" aria-label="Chart range">
-          {MAIN_RANGES.map((key) => (
-            <button type="button" key={key} aria-pressed={period === key} onClick={() => onPeriod(key)}>{key}</button>
+          {RANGES.map(([key, label]) => (
+            <button type="button" key={key} aria-pressed={period === key} onClick={() => onPeriod(key)}>{label}</button>
           ))}
-          <select aria-label="More chart ranges" value={MORE_RANGES.some(([key]) => key === period) ? period : ""}
-            onChange={(event) => { if (event.target.value) onPeriod(event.target.value); }}>
-            <option value="">More</option>
-            {MORE_RANGES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select>
         </div>
         <div className="segmented periods" role="group" aria-label="Bar interval">
           <select aria-label="Chart timeframe" title="Bar size: 5m, 15m and 1h bars use the 1D or 1W range" value={timeframe}
@@ -55,11 +49,6 @@ export default function TopBar({
           {CHART_TYPES.map(([key, label]) => (
             <button type="button" key={key} aria-pressed={chartType === key} onClick={() => onChartType(key)}>{label}</button>
           ))}
-          <select aria-label="More chart types" value={isAdvancedChartType(chartType) ? chartType : ""}
-            onChange={(event) => { if (event.target.value) onChartType(event.target.value); }}>
-            <option value="">More</option>
-            {ADVANCED_CHART_TYPES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select>
         </div>
         <div className="indicatorSwitches" role="group" aria-label="Indicators">
           {INDICATORS.map(({ key, label }) => (

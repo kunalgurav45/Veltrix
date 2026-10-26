@@ -77,7 +77,7 @@ export default function usePaperTrading({ api, activeSymbol, activePrice, quotes
     return result;
   };
   const close = (leg) => {
-    const result = squareOff(state, { ...leg, price: priceFor(leg.symbol) });
+    const result = squareOff(state, { ...leg, price: leg.price ?? priceFor(leg.symbol) });
     if (result.state) setState(result.state);
     return result;
   };
