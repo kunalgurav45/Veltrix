@@ -57,6 +57,23 @@
 .pt-table small { display: block; color: var(--pt-muted); font-size: 11px; }
 .pt-table b { color: var(--pt-strong); }
 .pt-square { background: transparent; color: var(--pt-red); border: 1px solid var(--pt-red); border-radius: 4px; padding: 4px 8px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+
+/* Positions table: fixed column widths and tighter cells so all five columns, incl. the exit box and Square Off, fit the drawer with no sideways scroll. */
+.pt-table--pos { table-layout: fixed; }
+.pt-table--pos th, .pt-table--pos td { padding-left: 2px; padding-right: 2px; overflow-wrap: anywhere; }
+.pt-table--pos th { font-size: 10px; }
+.pt-table--pos td { font-size: 10.5px; letter-spacing: -0.01em; }
+.pt-table--pos small { font-size: 10px; letter-spacing: -0.01em; }
+.pt-table--pos th:nth-child(1) { width: 21%; }
+.pt-table--pos th:nth-child(2) { width: 18%; }
+.pt-table--pos th:nth-child(3) { width: 21%; }
+.pt-table--pos th:nth-child(4) { width: 19%; }
+.pt-table--pos th:nth-child(5) { width: 21%; }
+.pt-table--pos .pt-square { padding: 4px 2px; font-size: 10.5px; }
+.pt-exit { display: grid; gap: 4px; }
+.pt-exitQty { width: 100%; min-width: 0; background: var(--pt-page); color: var(--pt-strong); border: 1px solid var(--pt-border); border-radius: 4px; padding: 3px 4px; min-height: 26px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.pt-exitQty:focus { border-color: var(--pt-gold); outline: none; }
+.pt-exitQty[aria-invalid="true"] { border-color: var(--pt-red); }
 .pt-square:hover:not(:disabled) { background: rgba(242, 54, 69, 0.16); }
 .pt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .pt-foot { margin-top: auto; border-top: 1px solid var(--pt-soft); padding-top: 8px; display: grid; gap: 8px; }

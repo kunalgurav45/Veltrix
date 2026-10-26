@@ -10,6 +10,12 @@ const signed = (value) => (value == null ? "--" : `${value >= 0 ? "+" : ""}${inr
 const TABS = [["MIS", "Positions"], ["CNC", "Holdings"], ["ORDERS", "Orders"], ["HISTORY", "History"]];
 const ORDER_TYPES = [["MARKET", "Market"], ["LIMIT", "Limit"], ["GTT", "GTT"]];
 
+/** Lets a long symbol such as HDFCBANK.NS wrap before the exchange suffix instead of mid-word in a narrow column. */
+function SymbolName({ symbol }) {
+  const dot = symbol.indexOf(".");
+  return dot > 0 ? <>{symbol.slice(0, dot)}<wbr />{symbol.slice(dot)}</> : symbol;
+}
+
 /**
  * Self-contained Paper Trading drawer. Props come straight from App state:
  *  ticker (active symbol), price (live/latest price), currency, api (backend base URL), quotes (watchlist quotes).
@@ -27,6 +33,8 @@ export default function PaperTradingDrawer({ api, ticker, price, currency, quote
   const [tab, setTab] = useState("MIS");
   const [message, setMessage] = useState(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  // Quantity typed in each position row's exit box, keyed by symbol|product. A row with no entry exits its full quantity.
+  const [exitDraft, setExitDraft] = useState({});
 
   useEffect(() => {
     if (!open) return undefined;
@@ -79,11 +87,36 @@ export default function PaperTradingDrawer({ api, ticker, price, currency, quote
     setMessage(result.error ? { bad: true, text: result.error } : { text: `Cancelled ${order.type} order for ${order.symbol}.` });
   }
 
+  const legKey = (position) => `${position.symbol}|${position.product}`;
+  const exitValue = (position) => exitDraft[legKey(position)] ?? String(position.qty);
+  const isValidExit = (position) => {
+    const exitQty = Number(exitValue(position));
+    return Number.isInteger(exitQty) && exitQty >= 1 && exitQty <= position.qty;
+  };
+
+  // Typing more than the held quantity snaps back to the held quantity, so an over-exit can never be submitted.
+  function changeExitQty(position, raw) {
+    const next = raw !== "" && Number(raw) > position.qty ? String(position.qty) : raw;
+    setExitDraft((current) => ({ ...current, [legKey(position)]: next }));
+  }
+
   function squareOffPosition(position) {
-    const livePrice = priceFor(position.symbol);
-    const result = close({ symbol: position.symbol, product: position.product, price: livePrice });
-    setMessage(result.error ? { bad: true, text: result.error }
-      : { text: `Squared off ${position.symbol}: realised ${signed(result.pnl)}.` });
+    if (!isValidExit(position)) {
+      setMessage({ bad: true, text: `Enter an exit quantity between 1 and ${position.qty}.` });
+      return;
+    }
+    const result = close({
+      symbol: position.symbol, product: position.product, price: priceFor(position.symbol), qty: Number(exitValue(position)),
+    });
+    if (result.error) { setMessage({ bad: true, text: result.error }); return; }
+    setExitDraft((current) => {
+      const next = { ...current };
+      delete next[legKey(position)];
+      return next;
+    });
+    setMessage({ text: result.remaining > 0
+      ? `Sold ${result.qty} of ${position.qty} ${position.symbol}: realised ${signed(result.pnl)}; ${result.remaining} still open.`
+      : `Squared off ${position.symbol}: realised ${signed(result.pnl)}.` });
   }
 
   const rows = state.positions.filter((p) => p.product === tab);
@@ -192,19 +225,27 @@ export default function PaperTradingDrawer({ api, ticker, price, currency, quote
             </table></div>
           )
         ) : rows.length === 0 ? <p className="pt-empty">No open {tab === "MIS" ? "intraday positions" : "holdings"}.</p> : (
-          <div className="pt-scroll"><table className="pt-table">
+          <div className="pt-scroll"><table className="pt-table pt-table--pos">
             <thead><tr><th>Instrument</th><th>Avg / LTP</th><th>Invested</th><th>P&amp;L</th><th><span className="pt-sr">Action</span></th></tr></thead>
             <tbody>{rows.map((position) => {
               const live = priceFor(position.symbol);
               const m = positionMetrics(position, live);
+              const validExit = isValidExit(position);
               return (
                 <tr key={`${position.symbol}|${position.product}`}>
-                  <td><b>{position.symbol}</b><small>{position.qty} × {position.product}</small></td>
+                  <td><b><SymbolName symbol={position.symbol} /></b><small>{position.qty} × {position.product}</small></td>
                   <td>{inr(position.avg)}<small>{live ? inr(live) : "--"}</small></td>
                   <td>{inr(m.invested)}</td>
                   <td className={tone(m.pnl)}>{signed(m.pnl)}<small>{m.pnlPercent == null ? "" : `${m.pnlPercent >= 0 ? "+" : ""}${m.pnlPercent.toFixed(2)}%`}</small></td>
-                  <td><button type="button" className="pt-square" disabled={!live} onClick={() => squareOffPosition(position)}
-                    title={live ? undefined : "Waiting for a live price"}>Square Off</button></td>
+                  <td className="pt-actionCell">
+                    <div className="pt-exit">
+                      <input type="number" className="pt-exitQty" min="1" max={position.qty} step="1" inputMode="numeric"
+                        value={exitValue(position)} onChange={(event) => changeExitQty(position, event.target.value)}
+                        aria-label={`Quantity to exit for ${position.symbol}`} aria-invalid={!validExit} title={`Quantity to exit (max ${position.qty})`} />
+                      <button type="button" className="pt-square" disabled={!live || !validExit} onClick={() => squareOffPosition(position)}
+                        title={!live ? "Waiting for a live price" : validExit ? undefined : `Enter 1 to ${position.qty}`}>Square Off</button>
+                    </div>
+                  </td>
                 </tr>);
             })}</tbody>
           </table></div>

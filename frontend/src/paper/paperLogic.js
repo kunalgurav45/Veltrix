@@ -53,21 +53,32 @@ export function placeBuy(state, { symbol, product, qty, price, now = Date.now(),
   return { state: { ...state, cash: round2(state.cash - cost), positions, trades: [trade, ...state.trades].slice(0, MAX_TRADES) } };
 }
 
-/** Close the whole position at `price`: cash goes up by the sale value and P&L is realised. */
-export function squareOff(state, { symbol, product, price, now = Date.now() }) {
+/**
+ * Sell `qty` shares of a position at `price` (omit `qty` to close the whole position). Cash goes up by the
+ * sale value and P&L is realised on exactly the quantity sold, at the position's average price. Any
+ * remaining quantity stays open with the same average; selling the full quantity removes the position.
+ */
+export function squareOff(state, { symbol, product, price, qty, now = Date.now() }) {
   const position = state.positions.find((p) => sameLeg(p, symbol, product));
   if (!position) return { error: "Position not found." };
+  const exitQty = qty === undefined ? position.qty : qty;
+  if (!Number.isInteger(exitQty) || exitQty < 1) return { error: "Exit quantity must be a whole number of at least 1." };
+  if (exitQty > position.qty) return { error: `You hold only ${position.qty}; exit quantity cannot be more than that.` };
   if (!isNum(price) || price <= 0) return { error: "No live price is available to square off this position." };
-  const proceeds = round2(position.qty * price);
-  const pnl = round2((price - position.avg) * position.qty);
-  const trade = { id: `${now}-${symbol}-S`, time: now, symbol, product, side: "SELL", via: "MARKET", qty: position.qty, price: round4(price), pnl };
+  const remaining = position.qty - exitQty;
+  const proceeds = round2(exitQty * price);
+  const pnl = round2((price - position.avg) * exitQty);
+  const trade = { id: `${now}-${symbol}-S`, time: now, symbol, product, side: "SELL", via: "MARKET", qty: exitQty, price: round4(price), pnl };
   return {
     state: {
       ...state,
       cash: round2(state.cash + proceeds), realized: round2(state.realized + pnl),
-      positions: state.positions.filter((p) => p !== position), trades: [trade, ...state.trades].slice(0, MAX_TRADES),
+      positions: remaining === 0
+        ? state.positions.filter((p) => p !== position)
+        : state.positions.map((p) => (p === position ? { ...p, qty: remaining } : p)),
+      trades: [trade, ...state.trades].slice(0, MAX_TRADES),
     },
-    pnl,
+    pnl, qty: exitQty, remaining,
   };
 }
 

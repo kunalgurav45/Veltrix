@@ -47,6 +47,40 @@ test("square off keeps pending orders so the drawer never loses state.orders", (
   assert.ok(Array.isArray(squareOff(state, { symbol: "TCS.NS", product: "MIS", price: 105 }).state.orders));
 });
 
+test("partial exit sells the entered quantity, realises P&L proportionally and keeps the rest open", () => {
+  const { state } = buy(initialState(), { qty: 100 });
+  const part = squareOff(state, { symbol: "TCS.NS", product: "MIS", price: 110, qty: 40 });
+  assert.equal(part.pnl, 400);
+  assert.equal(part.qty, 40);
+  assert.equal(part.remaining, 60);
+  assert.equal(part.state.cash, STARTING_BALANCE - 10000 + 4400);
+  assert.equal(part.state.realized, 400);
+  assert.deepEqual(part.state.positions, [{ symbol: "TCS.NS", product: "MIS", qty: 60, avg: 100 }]);
+  assert.equal(part.state.trades[0].qty, 40);
+  assert.equal(part.state.trades[0].pnl, 400);
+  // exiting the remainder closes the position and the two P&Ls add up to the full-exit P&L
+  const rest = squareOff(part.state, { symbol: "TCS.NS", product: "MIS", price: 110, qty: 60, now: Date.now() + 1 });
+  assert.equal(rest.remaining, 0);
+  assert.equal(rest.state.positions.length, 0);
+  assert.equal(rest.state.realized, squareOff(state, { symbol: "TCS.NS", product: "MIS", price: 110 }).pnl);
+  assert.equal(rest.state.cash, STARTING_BALANCE + 1000);
+});
+
+test("exiting exactly the held quantity closes the position like a full square off", () => {
+  const { state } = buy(initialState(), { qty: 7 });
+  const closed = squareOff(state, { symbol: "TCS.NS", product: "MIS", price: 90, qty: 7 });
+  assert.equal(closed.state.positions.length, 0);
+  assert.equal(closed.pnl, -70);
+});
+
+test("exit quantity is validated: whole number, at least 1, never more than held", () => {
+  const { state } = buy(initialState(), { qty: 50 });
+  const sell = (qty) => squareOff(state, { symbol: "TCS.NS", product: "MIS", price: 100, qty });
+  for (const bad of [0, -1, 1.5, 51, NaN, null, "10"]) assert.ok(sell(bad).error, `qty ${String(bad)} should be rejected`);
+  assert.equal(sell(50).error, undefined);
+  assert.equal(sell(1).remaining, 49);
+});
+
 test("square off at a loss and without a price", () => {
   const { state } = buy(initialState(), {});
   assert.equal(squareOff(state, { symbol: "TCS.NS", product: "MIS", price: 90 }).pnl, -100);
