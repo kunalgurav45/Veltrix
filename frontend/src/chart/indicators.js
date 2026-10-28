@@ -165,5 +165,122 @@ export function supertrend(candles, period = 10, mult = 3) {
   return { line, direction };
 }
 
+/**
+ * Volume-weighted average price: running sum(typical price x volume) / sum(volume), with typical
+ * price = (high + low + close) / 3. The running totals restart at every anchor: each trading day for
+ * intraday bars (the exchange-local day encoded in the epoch time) and each calendar month for daily
+ * bars, where a single-day session would only echo the bar itself. `session` numbers the anchors so
+ * the chart can break the line between them instead of joining one session's end to the next one's
+ * start. A bar is null until the anchor has seen some volume (indices often report none), and bars
+ * with non-finite OHLC are left as gaps.
+ */
+export function vwap(candles) {
+  const line = emptyLike(candles);
+  const session = emptyLike(candles);
+  const intraday = candles.length > 0 && typeof candles[0]?.time === "number";
+  let anchor = null;
+  let count = -1;
+  let priceVolume = 0;
+  let volume = 0;
+  for (let i = 0; i < candles.length; i += 1) {
+    const bar = candles[i] || {};
+    const key = intraday ? Math.floor(bar.time / 86400) : String(bar.time).slice(0, 7);
+    if (key !== anchor) { anchor = key; count += 1; priceVolume = 0; volume = 0; }
+    session[i] = count;
+    const { high, low, close } = bar;
+    if (![high, low, close].every(isNum)) continue;
+    const traded = isNum(bar.volume) && bar.volume > 0 ? bar.volume : 0;
+    priceVolume += ((high + low + close) / 3) * traded;
+    volume += traded;
+    if (volume > 0) line[i] = priceVolume / volume;
+  }
+  return { line, session, anchor: intraday ? "session" : "monthly" };
+}
+
+/** (highest high + lowest low) / 2 over the `period` bars ending at `index`; null until the window is full and finite. */
+function channelMidpoint(candles, index, period) {
+  if (index < period - 1) return null;
+  let highest = -Infinity;
+  let lowest = Infinity;
+  for (let j = index - period + 1; j <= index; j += 1) {
+    const { high, low } = candles[j] || {};
+    if (!isNum(high) || !isNum(low)) return null;
+    if (high > highest) highest = high;
+    if (low < lowest) lowest = low;
+  }
+  return (highest + lowest) / 2;
+}
+
+/**
+ * Ichimoku Cloud (default 9, 26, 52, displacement 26). Tenkan-sen and Kijun-sen are the channel
+ * midpoints over 9 and 26 bars. Senkou Span A is their average and Span B the 52-bar midpoint, both
+ * plotted `displacement` bars ahead; Chikou is the close plotted `displacement` bars back. All
+ * arrays are aligned to the input bars. The `displacement` spans that fall beyond the last bar come
+ * back as `futureA` / `futureB` (futureA[k] belongs to the bar k + 1 after the last one) so the
+ * caller can place them on a calendar of its own.
+ */
+export function ichimoku(candles, conversion = 9, base = 26, spanBPeriod = 52, displacement = 26) {
+  assertPeriod(conversion, "conversion");
+  assertPeriod(base, "base");
+  assertPeriod(spanBPeriod, "spanBPeriod");
+  assertPeriod(displacement, "displacement");
+  const n = candles.length;
+  const tenkan = emptyLike(candles);
+  const kijun = emptyLike(candles);
+  const rawA = emptyLike(candles);
+  const rawB = emptyLike(candles);
+  for (let i = 0; i < n; i += 1) {
+    tenkan[i] = channelMidpoint(candles, i, conversion);
+    kijun[i] = channelMidpoint(candles, i, base);
+    if (tenkan[i] !== null && kijun[i] !== null) rawA[i] = (tenkan[i] + kijun[i]) / 2;
+    rawB[i] = channelMidpoint(candles, i, spanBPeriod);
+  }
+  const senkouA = emptyLike(candles);
+  const senkouB = emptyLike(candles);
+  const chikou = emptyLike(candles);
+  for (let i = 0; i < n; i += 1) {
+    if (i >= displacement) { senkouA[i] = rawA[i - displacement]; senkouB[i] = rawB[i - displacement]; }
+    const close = candles[i + displacement]?.close;
+    chikou[i] = isNum(close) ? close : null;
+  }
+  const futureA = new Array(displacement).fill(null);
+  const futureB = new Array(displacement).fill(null);
+  for (let k = 0; k < displacement; k += 1) {
+    const source = n - displacement + k;
+    if (source >= 0 && source < n) { futureA[k] = rawA[source]; futureB[k] = rawB[source]; }
+  }
+  return { tenkan, kijun, senkouA, senkouB, chikou, futureA, futureB, displacement };
+}
+
+/**
+ * Stochastic oscillator (default 14, 3, 3), "slow" form as on TradingView: raw %K =
+ * (close - lowest low) / (highest high - lowest low) x 100 over `kPeriod` bars, %K is its
+ * `kSmooth`-bar SMA and %D the `dPeriod`-bar SMA of %K. A window with no price range has no raw %K
+ * (division by zero), so it is left as a gap rather than invented.
+ */
+export function stochastic(candles, kPeriod = 14, kSmooth = 3, dPeriod = 3) {
+  assertPeriod(kPeriod, "kPeriod");
+  assertPeriod(kSmooth, "kSmooth");
+  assertPeriod(dPeriod, "dPeriod");
+  const raw = emptyLike(candles);
+  for (let i = kPeriod - 1; i < candles.length; i += 1) {
+    const { close } = candles[i] || {};
+    let highest = -Infinity;
+    let lowest = Infinity;
+    let finite = isNum(close);
+    for (let j = i - kPeriod + 1; j <= i && finite; j += 1) {
+      const { high, low } = candles[j] || {};
+      if (!isNum(high) || !isNum(low)) { finite = false; break; }
+      if (high > highest) highest = high;
+      if (low < lowest) lowest = low;
+    }
+    if (finite && highest > lowest) raw[i] = ((close - lowest) / (highest - lowest)) * 100;
+  }
+  const k = sma(raw, kSmooth);
+  return { k, d: sma(k, dPeriod) };
+}
+
 /** Bars of history each indicator needs before its first value. */
-export const MIN_BARS = { sma20: 20, sma50: 50, ema20: 20, rsi14: 15, macd: 34, bollinger: 20, supertrend: 10 };
+export const MIN_BARS = {
+  sma20: 20, sma50: 50, ema20: 20, rsi14: 15, macd: 34, bollinger: 20, supertrend: 10, vwap: 1, ichimoku: 26, stochastic: 16,
+};

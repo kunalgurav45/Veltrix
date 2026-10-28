@@ -1,6 +1,7 @@
 // Pure helpers that turn API data into chart-ready series. No React, no DOM,
 // no network: everything here is unit-tested with `node --test`.
-import { MIN_BARS, bollinger, ema, macd, rsi, sma, supertrend } from "./indicators.js";
+import { MIN_BARS, bollinger, ema, ichimoku, macd, rsi, sma, stochastic, supertrend, vwap } from "./indicators.js";
+import { cloudPoints } from "./ichimokuCloud.js";
 
 export const RANGES = [
   { key: "1D", label: "1D", kind: "intraday" },
@@ -21,16 +22,21 @@ export const INDICATORS = [
   { key: "ema20", label: "EMA 20" },
   { key: "bollinger", label: "Bollinger Bands" },
   { key: "supertrend", label: "Supertrend" },
+  { key: "vwap", label: "VWAP" },
+  { key: "ichimoku", label: "Ichimoku Cloud" },
   { key: "rsi14", label: "RSI 14" },
   { key: "macd", label: "MACD" },
+  { key: "stochastic", label: "Stochastic" },
 ];
 
 export const INDICATOR_LABELS = {
   sma20: "SMA 20", sma50: "SMA 50", ema20: "EMA 20", rsi14: "RSI 14",
   macd: "MACD (12, 26, 9)", bollinger: "Bollinger Bands (20, 2)", supertrend: "Supertrend (10, 3)",
+  vwap: "VWAP", ichimoku: "Ichimoku Cloud (9, 26, 52)", stochastic: "Stochastic (14, 3, 3)",
 };
 
 const isNum = (value) => typeof value === "number" && Number.isFinite(value);
+const ICHIMOKU_SPAN_B_BARS = 52; // the 52-bar Senkou Span B window is what makes the cloud
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -106,6 +112,17 @@ export function computeIndicators(candles) {
     sma20: sma(closes, 20), sma50: sma(closes, 50), ema20: ema(closes, 20),
     rsi14: rsi(closes, 14), macd: macd(closes, 12, 26, 9), bollinger: bollinger(closes, 20, 2),
     supertrend: supertrend(candles, 10, 3),
+    vwap: vwap(candles), ichimoku: ichimoku(candles, 9, 26, 52, 26), stochastic: stochastic(candles, 14, 3, 3),
+  };
+}
+
+/** The projected cloud (futureA / futureB) belongs to the end of the series, so it only travels with a slice that reaches it. */
+function sliceIchimoku(values, start, end) {
+  const reachesEnd = end >= values.tenkan.length;
+  const cut = (list) => list.slice(start, end);
+  return {
+    tenkan: cut(values.tenkan), kijun: cut(values.kijun), senkouA: cut(values.senkouA), senkouB: cut(values.senkouB), chikou: cut(values.chikou),
+    futureA: reachesEnd ? values.futureA : [], futureB: reachesEnd ? values.futureB : [], displacement: values.displacement,
   };
 }
 
@@ -116,6 +133,9 @@ export function sliceIndicators(indicators, start, end) {
     macd: { macd: cut(indicators.macd.macd), signal: cut(indicators.macd.signal), histogram: cut(indicators.macd.histogram) },
     bollinger: { middle: cut(indicators.bollinger.middle), upper: cut(indicators.bollinger.upper), lower: cut(indicators.bollinger.lower) },
     supertrend: { line: cut(indicators.supertrend.line), direction: cut(indicators.supertrend.direction) },
+    vwap: { line: cut(indicators.vwap.line), session: cut(indicators.vwap.session), anchor: indicators.vwap.anchor },
+    ichimoku: sliceIchimoku(indicators.ichimoku, start, end),
+    stochastic: { k: cut(indicators.stochastic.k), d: cut(indicators.stochastic.d) },
   };
 }
 
@@ -151,6 +171,61 @@ export function supertrendSeriesData(candles, supertrendValues) {
     down.push(direction === -1 ? { time: candle.time, value } : { time: candle.time });
   });
   return { up, down };
+}
+
+/**
+ * VWAP as two series that take turns: even-numbered sessions in one, odd-numbered in the other, with
+ * whitespace points for the other series' bars. The line therefore breaks between sessions instead of
+ * drawing a false connector from one session's final VWAP to the next session's first.
+ */
+export function vwapSeriesData(candles, vwapValues) {
+  const even = [];
+  const odd = [];
+  candles.forEach((candle, index) => {
+    const value = vwapValues.line[index];
+    if (!isNum(value)) return;
+    const isEven = vwapValues.session[index] % 2 === 0;
+    even.push(isEven ? { time: candle.time, value } : { time: candle.time });
+    odd.push(isEven ? { time: candle.time } : { time: candle.time, value });
+  });
+  return { even, odd };
+}
+
+/**
+ * The next `count` weekdays after a "YYYY-MM-DD" date, used to place the projected Ichimoku cloud.
+ * Exchange holidays are not known here, so a projected date may sit a day off around one. Intraday
+ * (numeric) times return [] because the next sessions' bar times cannot be known.
+ */
+export function projectedTimes(lastTime, count) {
+  if (typeof lastTime !== "string" || !DATE_PATTERN.test(lastTime) || !(count > 0)) return [];
+  const date = new Date(`${lastTime}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return [];
+  const times = [];
+  while (times.length < count) {
+    date.setUTCDate(date.getUTCDate() + 1);
+    const day = date.getUTCDay();
+    if (day !== 0 && day !== 6) times.push(date.toISOString().slice(0, 10));
+  }
+  return times;
+}
+
+/**
+ * Ichimoku lines for the chart. The two spans carry their projected tail (daily bars only) so the
+ * cloud extends ahead of the last candle, and `cloud` pairs them up for the fill.
+ */
+export function ichimokuSeriesData(candles, values) {
+  const futureTimes = projectedTimes(candles.at(-1)?.time, values.futureA.length);
+  const withFuture = (aligned, future) => {
+    const points = indicatorLineData(candles, aligned);
+    futureTimes.forEach((time, k) => { if (isNum(future[k])) points.push({ time, value: future[k] }); });
+    return points;
+  };
+  const spanA = withFuture(values.senkouA, values.futureA);
+  const spanB = withFuture(values.senkouB, values.futureB);
+  return {
+    tenkan: indicatorLineData(candles, values.tenkan), kijun: indicatorLineData(candles, values.kijun),
+    chikou: indicatorLineData(candles, values.chikou), spanA, spanB, cloud: cloudPoints(spanA, spanB),
+  };
 }
 
 export function histogramData(candles, values, upColor, downColor) {
@@ -234,10 +309,23 @@ export function buildLegend({ candle, previousClose = null, indicators, index, e
       studies.push({ key: "supertrend", label: INDICATOR_LABELS.supertrend,
         text: `${text(at(st.line), currency)}${dir === 1 ? " · Up" : dir === -1 ? " · Down" : ""}` });
     }
+    if (enabled.vwap) {
+      studies.push({ key: "vwap", label: `${INDICATOR_LABELS.vwap} (${indicators.vwap.anchor === "session" ? "session" : "monthly anchor"})`,
+        text: text(at(indicators.vwap.line), currency) });
+    }
+    if (enabled.ichimoku) {
+      const c = indicators.ichimoku;
+      studies.push({ key: "ichimoku", label: INDICATOR_LABELS.ichimoku,
+        text: `Tenkan ${text(at(c.tenkan), currency)} · Kijun ${text(at(c.kijun), currency)} · Span A ${text(at(c.senkouA), currency)} · Span B ${text(at(c.senkouB), currency)} · Chikou ${text(at(c.chikou), currency)}` });
+    }
     if (enabled.macd) {
       const m = indicators.macd;
       studies.push({ key: "macd", label: INDICATOR_LABELS.macd,
         text: `${text(at(m.macd), currency)} · signal ${text(at(m.signal), currency)} · hist ${text(at(m.histogram), currency)}` });
+    }
+    if (enabled.stochastic) {
+      const st = indicators.stochastic;
+      studies.push({ key: "stochastic", label: INDICATOR_LABELS.stochastic, text: `%K ${text(at(st.k), currency)} · %D ${text(at(st.d), currency)}` });
     }
   }
   return {
@@ -254,7 +342,8 @@ export function buildLegend({ candle, previousClose = null, indicators, index, e
 
 const primaryValues = (key, indicators) => (
   key === "macd" ? indicators.macd.signal : key === "bollinger" ? indicators.bollinger.upper
-    : key === "supertrend" ? indicators.supertrend.line : indicators[key]
+    : key === "supertrend" ? indicators.supertrend.line : key === "vwap" ? indicators.vwap.line
+      : key === "ichimoku" ? indicators.ichimoku.kijun : key === "stochastic" ? indicators.stochastic.k : indicators[key]
 );
 
 /** Honest messages when an indicator cannot be drawn (or only partly) for the data we really have. */
@@ -273,6 +362,17 @@ export function indicatorNotes({ enabled, candleCount, indicators, visibleStart,
       notes.push({ key, level: "warn", text: `${INDICATOR_LABELS[key]} has no values in this range.` });
     } else if (firstValid > 0) {
       notes.push({ key, level: "info", text: `${INDICATOR_LABELS[key]} starts after the first ${firstValid} bars because it needs ${need} bars of history.` });
+    }
+  }
+  const isDaily = typeof visibleCandles[0]?.time === "string";
+  if (enabled.vwap && candleCount >= MIN_BARS.vwap && indicators.vwap.anchor === "monthly") {
+    notes.push({ key: "vwapAnchor", level: "info", text: "VWAP restarts at the start of each calendar month on daily bars (each trading day on intraday bars)." });
+  }
+  if (enabled.ichimoku && candleCount >= MIN_BARS.ichimoku) {
+    if (candleCount < ICHIMOKU_SPAN_B_BARS) {
+      notes.push({ key: "ichimokuCloud", level: "info", text: `The Ichimoku cloud needs ${ICHIMOKU_SPAN_B_BARS} bars of history; only ${candleCount} available, so just Tenkan, Kijun and Chikou are drawn.` });
+    } else if (visibleCandles.length && !isDaily) {
+      notes.push({ key: "ichimokuCloud", level: "info", text: "On intraday charts the Ichimoku cloud stops at the last bar; it is projected ahead on daily bars only." });
     }
   }
   if (enabled.volume && visibleCandles.length && visibleCandles.every((candle) => !candle.volume)) {

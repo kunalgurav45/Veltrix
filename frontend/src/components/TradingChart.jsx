@@ -3,9 +3,10 @@ import {
   AreaSeries, BaselineSeries, CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSeries, LineStyle, createChart,
 } from "lightweight-charts";
 import {
-  buildLegend, candleSeriesData, formatChartTime, formatNumber, formatPrice, histogramData, indicatorLineData,
-  lineSeriesData, normalizeTimeKey, supertrendSeriesData, volumeSeriesData,
+  buildLegend, candleSeriesData, formatChartTime, formatNumber, formatPrice, histogramData, ichimokuSeriesData, indicatorLineData,
+  lineSeriesData, normalizeTimeKey, supertrendSeriesData, volumeSeriesData, vwapSeriesData,
 } from "../chart/chartData.js";
+import { IchimokuCloud } from "../chart/ichimokuCloud.js";
 import { INDICATOR_COLORS, THEMES } from "../chart/themes.js";
 import {
   baselineReference, heikinAshiCandles, renkoBricks, renkoIndexFromTime, renkoSeriesData,
@@ -40,8 +41,8 @@ function renkoLegend(renko, hoveredBrick, candles, currency) {
 }
 
 /**
- * Candlestick / line / area / Heikin-Ashi / Renko / baseline chart with volume, overlays (SMA, EMA, Bollinger, Supertrend)
- * and separate RSI / MACD panes. The chart is rebuilt whenever its inputs change;
+ * Candlestick / line / area / Heikin-Ashi / Renko / baseline chart with volume, overlays (SMA, EMA, Bollinger, Supertrend,
+ * VWAP, Ichimoku cloud) and separate RSI / MACD / Stochastic panes. The chart is rebuilt whenever its inputs change;
  * the zoom level is kept while the same dataset stays on screen.
  */
 export default function TradingChart({
@@ -56,7 +57,7 @@ export default function TradingChart({
   const renko = useMemo(() => (isRenko ? renkoBricks(candles) : null), [isRenko, candles]);
   const baseline = useMemo(() => (chartType === "baseline" ? baselineReference(candles) : null), [chartType, candles]);
 
-  const panelCount = isRenko ? 0 : (enabled.rsi14 ? 1 : 0) + (enabled.macd ? 1 : 0);
+  const panelCount = isRenko ? 0 : (enabled.rsi14 ? 1 : 0) + (enabled.macd ? 1 : 0) + (enabled.stochastic ? 1 : 0);
   const height = MAIN_HEIGHT + panelCount * PANEL_HEIGHT;
   const indexByTime = useMemo(() => new Map(candles.map((candle, index) => [candle.time, index])), [candles]);
   const forecastByTime = useMemo(() => new Map(forecast.map((point) => [point.time, point.value])), [forecast]);
@@ -147,6 +148,21 @@ export default function TradingChart({
         chart.addSeries(LineSeries, overlayOptions(theme.up, { lineWidth: 2 })).setData(up);
         chart.addSeries(LineSeries, overlayOptions(theme.down, { lineWidth: 2 })).setData(down);
       }
+      if (enabled.vwap) {
+        const { even, odd } = vwapSeriesData(candles, indicators.vwap); // two series so the line breaks between sessions
+        chart.addSeries(LineSeries, overlayOptions(INDICATOR_COLORS.vwap, { lineWidth: 2 })).setData(even);
+        chart.addSeries(LineSeries, overlayOptions(INDICATOR_COLORS.vwap, { lineWidth: 2 })).setData(odd);
+      }
+      if (enabled.ichimoku) {
+        const cloud = ichimokuSeriesData(candles, indicators.ichimoku);
+        const spanA = chart.addSeries(LineSeries, overlayOptions(theme.up));
+        spanA.setData(cloud.spanA);
+        chart.addSeries(LineSeries, overlayOptions(theme.down)).setData(cloud.spanB);
+        spanA.attachPrimitive(new IchimokuCloud({ points: cloud.cloud, upFill: theme.cloudUp, downFill: theme.cloudDown }));
+        chart.addSeries(LineSeries, overlayOptions(INDICATOR_COLORS.ichimoku)).setData(cloud.tenkan);
+        chart.addSeries(LineSeries, overlayOptions(INDICATOR_COLORS.ichimokuKijun)).setData(cloud.kijun);
+        chart.addSeries(LineSeries, overlayOptions(INDICATOR_COLORS.ichimokuChikou, { lineStyle: LineStyle.Dotted })).setData(cloud.chikou);
+      }
       if (forecast.length) {
         chart.addSeries(LineSeries, overlayOptions(theme.forecast, { lineWidth: 2, lineStyle: LineStyle.Dashed })).setData(forecast);
       }
@@ -171,6 +187,20 @@ export default function TradingChart({
           .setData(indicatorLineData(candles, macd));
         chart.addSeries(LineSeries, { color: INDICATOR_COLORS.macdSignal, lineWidth: 2, priceLineVisible: false, lastValueVisible: false }, pane)
           .setData(indicatorLineData(candles, signal));
+      }
+      if (enabled.stochastic) {
+        const stochasticPane = 1 + (enabled.rsi14 ? 1 : 0) + (enabled.macd ? 1 : 0);
+        const { k, d } = indicators.stochastic;
+        const kSeries = chart.addSeries(LineSeries, {
+          color: INDICATOR_COLORS.stochastic, lineWidth: 2, priceLineVisible: false, lastValueVisible: false,
+          autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
+        }, stochasticPane);
+        kSeries.setData(indicatorLineData(candles, k));
+        chart.addSeries(LineSeries, { color: INDICATOR_COLORS.stochasticD, lineWidth: 2, priceLineVisible: false, lastValueVisible: false }, stochasticPane)
+          .setData(indicatorLineData(candles, d));
+        for (const price of [80, 20]) {
+          kSeries.createPriceLine({ price, color: theme.crosshair, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: "" });
+        }
       }
     }
 
