@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { formatPrice } from "../chart/chartData.js";
 import { PRODUCTS, positionMetrics } from "./paperLogic.js";
 import usePaperTrading from "./usePaperTrading.js";
+import PortfolioAnalytics from "./PortfolioAnalytics.jsx";
 import "./paper.css";
 
 const inr = (value) => formatPrice(value, "INR");
@@ -23,6 +24,7 @@ function SymbolName({ symbol }) {
 export default function PaperTradingDrawer({ api, ticker, price, currency, quotes }) {
   const { state, summary, priceFor, buy, placeOrder, cancel, close, reset } = usePaperTrading({ api, activeSymbol: ticker, activePrice: price, quotes });
   const [open, setOpen] = useState(false);
+  const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [qty, setQty] = useState("1");
   const [product, setProduct] = useState("MIS");
   const [orderType, setOrderType] = useState("MARKET");
@@ -136,6 +138,7 @@ export default function PaperTradingDrawer({ api, ticker, price, currency, quote
       <header className="pt-head">
         <h2>Paper Trading</h2>
         <span className="pt-tag">Virtual</span>
+        <button type="button" className="pt-analyticsBtn" onClick={() => setAnalyticsOpen(true)}>Analytics</button>
         <button type="button" className="pt-close" onClick={() => setOpen(false)} aria-label="Close paper trading">✕</button>
       </header>
 
@@ -259,6 +262,7 @@ export default function PaperTradingDrawer({ api, ticker, price, currency, quote
           }} onBlur={() => setConfirmReset(false)}>{confirmReset ? "Click again to confirm reset" : "Reset wallet"}</button>
         </footer>
       </div>
+      {analyticsOpen && <PortfolioAnalytics state={state} summary={summary} onClose={() => setAnalyticsOpen(false)} />}
     </aside>
   );
 }

@@ -1,0 +1,80 @@
+/* VELTRIX Portfolio Analytics — scoped under .pa. Surfaces #141414 / #1F1F1F with the gold accent. */
+.pa-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(0, 0, 0, 0.62); }
+.pa { --pa-bg: #141414; --pa-card: #1F1F1F; --pa-line: #2a2e39; --pa-soft: #262626; --pa-text: #d1d4dc; --pa-strong: #f1f3f6; --pa-muted: #868993;
+  --pa-green: #089981; --pa-red: #f23645; --pa-gold: #d4af37;
+  display: flex; flex-direction: column; width: min(920px, 100%); max-height: calc(100svh - 24px); background: var(--pa-bg); color: var(--pa-text);
+  border: 1px solid var(--pa-line); border-radius: 8px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7); overflow: hidden;
+  font-family: Inter, "Segoe UI", Roboto, system-ui, sans-serif; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pa *, .pa *::before, .pa *::after { box-sizing: border-box; }
+.pa button { font: inherit; }
+.pa-up { color: var(--pa-green); } .pa-down { color: var(--pa-red); }
+
+.pa-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--pa-line); }
+.pa-head h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pa-strong); }
+.pa-tag { padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; color: var(--pa-gold); background: rgba(212, 175, 55, 0.12); border: 1px solid rgba(212, 175, 55, 0.4); }
+.pa-close { margin-left: auto; width: 28px; height: 28px; background: transparent; color: var(--pa-muted); border: 1px solid var(--pa-line); border-radius: 4px; cursor: pointer; }
+.pa-close:hover { color: var(--pa-gold); border-color: var(--pa-gold); }
+.pa button:focus-visible { outline: 2px solid var(--pa-gold); outline-offset: 2px; }
+
+.pa-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.pa-body > * { flex-shrink: 0; }
+.pa-label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pa-muted); }
+
+.pa-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.pa-card { background: var(--pa-card); border: 1px solid var(--pa-line); border-top: 2px solid var(--pa-gold); border-radius: 6px; padding: 8px 12px; display: grid; gap: 2px; min-width: 0; }
+.pa-card strong { font-size: 20px; color: var(--pa-strong); overflow-wrap: anywhere; line-height: 1.2; }
+.pa-card small { color: var(--pa-muted); font-size: 11px; }
+.pa .pa-card strong.pa-up { color: var(--pa-green); } .pa .pa-card strong.pa-down { color: var(--pa-red); }
+
+.pa-split { display: flex; height: 6px; gap: 2px; border-radius: 3px; overflow: hidden; background: var(--pa-card); }
+.pa-split--win { background: var(--pa-green); } .pa-split--loss { background: var(--pa-red); }
+
+.pa-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1px; background: var(--pa-line); border: 1px solid var(--pa-line); border-radius: 6px; overflow: hidden; }
+.pa-stats div { background: var(--pa-card); padding: 6px 10px; display: grid; gap: 1px; min-width: 0; }
+.pa-stats strong { color: var(--pa-strong); font-size: 13px; overflow-wrap: anywhere; }
+.pa-stats strong.pa-up { color: var(--pa-green); } .pa-stats strong.pa-down { color: var(--pa-red); }
+
+.pa-panel { background: var(--pa-card); border: 1px solid var(--pa-line); border-radius: 6px; padding: 10px 12px; display: grid; gap: 8px; min-width: 0; }
+.pa-panel h3 { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pa-strong); }
+.pa-panel h3 small { margin-left: 6px; font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--pa-muted); }
+.pa-empty { margin: 0; padding: 14px 0; text-align: center; color: var(--pa-muted); }
+.pa-note { margin: 0; font-size: 11px; line-height: 1.4; color: #6a6f7c; }
+
+.pa-curve { display: grid; gap: 6px; }
+.pa-curveHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; color: var(--pa-muted); }
+.pa-curveHead strong { color: var(--pa-strong); font-size: 15px; }
+.pa-plot { position: relative; height: 150px; background: var(--pa-bg); border: 1px solid var(--pa-soft); border-radius: 4px; touch-action: pan-y; cursor: crosshair; }
+.pa-plot svg { display: block; width: 100%; height: 100%; }
+.pa-line { fill: none; stroke: var(--pa-gold); stroke-width: 2; stroke-linejoin: round; }
+.pa-base { stroke: var(--pa-muted); stroke-width: 1; stroke-dasharray: 4 4; opacity: 0.6; }
+.pa-cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--pa-gold); opacity: 0.55; pointer-events: none; }
+.pa-axis { position: absolute; left: 6px; font-size: 10px; color: var(--pa-muted); pointer-events: none; }
+.pa-axis--hi { top: 4px; } .pa-axis--lo { bottom: 4px; }
+.pa-curveFoot { display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; color: var(--pa-muted); }
+
+.pa-tableWrap { max-height: min(300px, 38svh); overflow-y: auto; }
+/* The history panel takes the leftover height and scrolls its own rows, so the dashboard itself does not need a scrollbar. */
+.pa-body > .pa-panel--grow { flex: 1 1 auto; min-height: 150px; display: flex; flex-direction: column; }
+.pa-panel--grow .pa-tableWrap { flex: 1 1 auto; min-height: 0; max-height: none; }
+.pa-table { width: 100%; border-collapse: collapse; }
+.pa-table th { position: sticky; top: 0; background: var(--pa-card); text-align: left; font-size: 11px; font-weight: 600; color: var(--pa-muted); padding: 5px 6px; border-bottom: 1px solid var(--pa-line); white-space: nowrap; }
+.pa-table td { text-align: left; padding: 6px; border-bottom: 1px solid var(--pa-soft); vertical-align: top; overflow-wrap: anywhere; }
+.pa-table b { color: var(--pa-strong); }
+.pa-table small { display: block; font-size: 11px; color: var(--pa-muted); }
+
+@media (max-width: 760px) { .pa-stats { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) {
+  .pa-table th:nth-child(1), .pa-table td:nth-child(1), .pa-table th:nth-child(4), .pa-table td:nth-child(4), .pa-table th:nth-child(8), .pa-table td:nth-child(8) { display: none; }
+  .pa-card strong { font-size: 17px; }
+  /* Narrow screens: fixed column widths so the five visible columns fit without sideways scrolling. */
+  .pa-table { table-layout: fixed; }
+  .pa-table th, .pa-table td { padding-left: 3px; padding-right: 3px; font-size: 11px; }
+  .pa-table th:nth-child(2) { width: 30%; } .pa-table th:nth-child(3) { width: 9%; } .pa-table th:nth-child(5) { width: 20%; }
+  .pa-table th:nth-child(6) { width: 22%; } .pa-table th:nth-child(7) { width: 19%; }
+  .pa-table small { font-size: 10px; }
+}
+
+/* Header button that opens the analytics view (lives in the paper drawer header). */
+.pt-analyticsBtn { margin-left: auto; padding: 4px 10px; background: transparent; color: var(--pt-gold); border: 1px solid rgba(243, 156, 18, 0.4); border-radius: 4px; cursor: pointer; font-weight: 600; }
+.pt-analyticsBtn:hover { background: rgba(243, 156, 18, 0.12); }
+.pt-analyticsBtn + .pt-close { margin-left: 0; }
