@@ -1,0 +1,133 @@
+/* VELTRIX Option Chain & Derivatives — scoped under .oc. Surfaces #141414 / #1F1F1F with the gold accent; plain CSS, no Tailwind. */
+.oc { --oc-bg: #141414; --oc-card: #1F1F1F; --oc-line: #2a2e39; --oc-soft: #262626; --oc-text: #d1d4dc; --oc-strong: #f1f3f6; --oc-muted: #868993;
+  --oc-green: #089981; --oc-red: #f23645; --oc-gold: #d4af37;
+  font-family: Inter, "Segoe UI", Roboto, system-ui, sans-serif; font-size: 13px; color: var(--oc-text); font-variant-numeric: tabular-nums; }
+.oc *, .oc *::before, .oc *::after { box-sizing: border-box; }
+.oc button, .oc input, .oc select { font: inherit; }
+.oc-up { color: var(--oc-green); } .oc-down { color: var(--oc-red); } .oc-flat { color: var(--oc-gold); }
+.oc button:focus-visible, .oc input:focus-visible, .oc select:focus-visible { outline: 2px solid var(--oc-gold); outline-offset: 2px; }
+.oc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Launcher: sits to the left of the Paper Trading button (z-index just under the paper drawer so the drawer still covers it). */
+.oc-fab { position: fixed; right: 200px; bottom: 16px; z-index: 34; display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px;
+  border: 1px solid var(--oc-gold); border-radius: 4px; cursor: pointer; font-weight: 700; color: var(--oc-gold); background: var(--oc-bg); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
+.oc-fab:hover { background: var(--oc-card); }
+.oc-fabCount { background: var(--oc-gold); color: #141414; border-radius: 10px; padding: 0 7px; font-size: 11px; }
+@media (max-width: 560px) { .oc-fab { right: 16px; bottom: 64px; } }
+
+.oc-backdrop { position: fixed; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(0, 0, 0, 0.62); }
+.oc-modal { display: flex; flex-direction: column; width: min(1120px, 100%); max-height: calc(100svh - 24px); background: var(--oc-bg); border: 1px solid var(--oc-line);
+  border-radius: 8px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7); overflow: hidden; }
+
+.oc-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--oc-line); }
+.oc-head h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--oc-strong); }
+.oc-tag { padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; color: var(--oc-gold); background: rgba(212, 175, 55, 0.12); border: 1px solid rgba(212, 175, 55, 0.4); white-space: nowrap; }
+.oc-tag--sim { color: #ffb86b; background: rgba(255, 184, 107, 0.1); border-color: rgba(255, 184, 107, 0.45); }
+.oc-under { display: inline-flex; gap: 8px; align-items: baseline; color: var(--oc-muted); min-width: 0; overflow-wrap: anywhere; }
+.oc-under b { color: var(--oc-strong); }
+.oc-close { margin-left: auto; flex-shrink: 0; width: 28px; height: 28px; background: transparent; color: var(--oc-muted); border: 1px solid var(--oc-line); border-radius: 4px; cursor: pointer; }
+.oc-close:hover { color: var(--oc-gold); border-color: var(--oc-gold); }
+
+.oc-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 14px 12px; display: flex; flex-direction: column; gap: 10px; }
+.oc-body > * { flex-shrink: 0; }
+/* Top spacing is a margin (not padding) so the sticky chain header sits flush with the top edge when the dialog body scrolls. */
+.oc-body > :first-child { margin-top: 12px; }
+.oc-empty { margin: 0; padding: 28px 0; text-align: center; color: var(--oc-muted); }
+.oc-empty--small { padding: 8px 0; }
+.oc-label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--oc-muted); }
+
+.oc-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.oc-controls label { display: inline-flex; align-items: center; gap: 6px; color: var(--oc-muted); }
+.oc select, .oc-ticket input { background: var(--oc-card); color: var(--oc-strong); border: 1px solid var(--oc-line); border-radius: 4px; padding: 4px 8px; min-height: 28px; }
+.oc select:focus, .oc-ticket input:focus { border-color: var(--oc-gold); outline: none; }
+.oc-refresh { margin-left: auto; font-size: 11px; color: var(--oc-muted); }
+
+.oc-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.oc-card { background: var(--oc-card); border: 1px solid var(--oc-line); border-top: 2px solid var(--oc-gold); border-radius: 6px; padding: 8px 12px; display: grid; gap: 3px; align-content: start; min-width: 0; }
+.oc-card strong { font-size: 18px; color: var(--oc-strong); line-height: 1.2; overflow-wrap: anywhere; }
+.oc-card strong i { font-style: normal; font-size: 11px; font-weight: 500; color: var(--oc-muted); }
+.oc-card small { font-size: 11px; color: var(--oc-muted); line-height: 1.35; }
+.oc .oc-card strong.oc-up { color: var(--oc-green); } .oc .oc-card strong.oc-down { color: var(--oc-red); } .oc .oc-card strong.oc-flat { color: var(--oc-gold); }
+.oc-gauge { display: grid; gap: 2px; }
+.oc-gaugeTrack { position: relative; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--oc-red) 0%, var(--oc-red) 30%, #5a5d66 45%, #5a5d66 55%, var(--oc-green) 70%, var(--oc-green) 100%); }
+.oc-gaugeMark { position: absolute; top: -3px; width: 3px; height: 12px; margin-left: -1px; background: var(--oc-strong); border-radius: 1px; box-shadow: 0 0 0 1px var(--oc-bg); }
+.oc-gaugeScale { display: flex; justify-content: space-between; font-size: 10px; color: var(--oc-muted); }
+
+.oc-banner { margin: 0; padding: 6px 10px; border-radius: 4px; font-size: 11.5px; line-height: 1.4; color: var(--oc-muted); background: var(--oc-card); border: 1px solid var(--oc-line); }
+.oc-banner--sim { color: #ffcf9c; background: rgba(255, 184, 107, 0.08); border-color: rgba(255, 184, 107, 0.4); }
+
+/* The chain scrolls its own rows (sticky header) so the dialog itself rarely needs a scrollbar. */
+.oc-tableWrap { overflow-x: hidden; overflow-y: auto; border: 1px solid var(--oc-line); border-radius: 6px; background: var(--oc-bg); }
+/* On tall screens the chain takes whatever height is left and scrolls its own rows, so the dialog body never needs a second scrollbar. */
+.oc-body > .oc-tableWrap { flex: 0 1 auto; min-height: 150px; }
+/* On short or narrow screens the chain is shown in full and the dialog body is the only thing that scrolls (no nested scrollbars). */
+@media (max-height: 860px), (max-width: 860px) { .oc-body > .oc-tableWrap { flex: 0 0 auto; overflow: visible; } }
+.oc-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.oc-table thead th { position: sticky; z-index: 1; background: var(--oc-card); font-size: 11px; font-weight: 600; color: var(--oc-muted); padding: 5px 4px; text-align: right; border-bottom: 1px solid var(--oc-line); white-space: nowrap; }
+.oc-table thead tr:first-child th { top: 0; text-align: center; letter-spacing: 0.1em; }
+.oc-table thead tr:nth-child(2) th { top: 27px; }
+.oc-table thead .oc-ce { color: var(--oc-red); } .oc-table thead .oc-pe { color: var(--oc-green); }
+.oc-table thead .oc-strikeHead { width: 82px; color: var(--oc-gold); text-align: center; vertical-align: middle; border-left: 1px solid var(--oc-line); border-right: 1px solid var(--oc-line); }
+.oc-table td { padding: 0 6px; height: 26px; text-align: right; border-bottom: 1px solid var(--oc-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.oc-table .oc-strike { width: 82px; text-align: center; font-weight: 700; color: var(--oc-strong); background: var(--oc-card); border-left: 1px solid var(--oc-line); border-right: 1px solid var(--oc-line); border-bottom: 1px solid var(--oc-soft); }
+.oc-table td.oc-oi { position: relative; }
+.oc-table td.oc-oi > span { position: relative; }
+.oc-table td.oc-oi.oc-ce { background: linear-gradient(to right, rgba(242, 54, 69, 0.26) var(--w), transparent var(--w)); }
+.oc-table td.oc-oi.oc-pe { background: linear-gradient(to left, rgba(8, 153, 129, 0.28) var(--w), transparent var(--w)); }
+.oc-table tr.oc-itmCe td.oc-ce:not(.oc-oi) { background: rgba(212, 175, 55, 0.05); }
+.oc-table tr.oc-itmPe td.oc-pe:not(.oc-oi) { background: rgba(212, 175, 55, 0.05); }
+.oc-table tr.oc-atm td, .oc-table tr.oc-atm th { border-top: 1px solid var(--oc-gold); border-bottom: 1px solid var(--oc-gold); }
+.oc-table tr.oc-atm .oc-strike { color: var(--oc-gold); }
+.oc-ltpBtn { width: 100%; background: transparent; color: var(--oc-strong); border: 1px solid transparent; border-radius: 3px; padding: 2px 4px; cursor: pointer; font-weight: 600; text-align: right; }
+.oc-ltpBtn:hover:not(:disabled) { border-color: var(--oc-gold); color: var(--oc-gold); }
+.oc-ltpBtn[aria-pressed="true"] { background: var(--oc-gold); color: #141414; border-color: var(--oc-gold); }
+.oc-ltpBtn:disabled { cursor: default; color: var(--oc-text); }
+
+.oc-trade { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.oc-ticket, .oc-positions { background: var(--oc-card); border: 1px solid var(--oc-line); border-radius: 6px; padding: 10px 12px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.oc-ticketTop { display: flex; justify-content: space-between; gap: 8px; }
+.oc-ticketTop > div { display: grid; gap: 1px; min-width: 0; } .oc-right { text-align: right; }
+.oc-ticketTop strong { color: var(--oc-strong); overflow-wrap: anywhere; }
+.oc-ticketRow { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; }
+.oc-ticketRow label { display: grid; gap: 2px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--oc-muted); min-width: 0; }
+.oc-ticket input { width: 100%; background: var(--oc-bg); }
+.oc-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: var(--oc-bg); border: 1px solid var(--oc-line); border-radius: 4px; padding: 2px; }
+.oc-toggle button { background: transparent; color: var(--oc-muted); border: 0; border-radius: 3px; padding: 4px 10px; cursor: pointer; font-weight: 700; }
+.oc-toggle button[aria-pressed="true"] { background: var(--oc-card); color: var(--oc-gold); box-shadow: inset 0 -2px 0 var(--oc-gold); }
+.oc-est { display: flex; justify-content: space-between; gap: 8px; color: var(--oc-muted); } .oc-est strong { color: var(--oc-strong); }
+.oc-buy { border: 0; border-radius: 4px; min-height: 32px; font-weight: 700; cursor: pointer; color: #141414; background: linear-gradient(180deg, #e3c25a, var(--oc-gold)); }
+.oc-buy:hover:not(:disabled) { filter: brightness(1.08); }
+.oc-buy:disabled, .oc-square:disabled { opacity: 0.45; cursor: not-allowed; }
+.oc-note { margin: 0; font-size: 11px; line-height: 1.4; color: #6a6f7c; }
+.oc-msg { margin: 0; font-size: 12px; color: var(--oc-green); background: rgba(8, 153, 129, 0.16); border-radius: 4px; padding: 4px 8px; line-height: 1.35; }
+.oc-msg--bad { color: #ff7b86; background: rgba(242, 54, 69, 0.16); }
+
+.oc-wallet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--oc-line); border: 1px solid var(--oc-line); border-radius: 4px; overflow: hidden; }
+.oc-wallet div { background: var(--oc-bg); padding: 4px 8px; display: grid; gap: 1px; min-width: 0; }
+.oc-wallet strong { color: var(--oc-strong); font-size: 13px; overflow-wrap: anywhere; }
+.oc .oc-wallet strong.oc-up { color: var(--oc-green); } .oc .oc-wallet strong.oc-down { color: var(--oc-red); }
+.oc-posWrap { max-height: 150px; overflow-y: auto; }
+.oc-posTable { width: 100%; border-collapse: collapse; }
+.oc-posTable th { text-align: left; font-size: 11px; font-weight: 600; color: var(--oc-muted); padding: 4px; border-bottom: 1px solid var(--oc-line); white-space: nowrap; position: sticky; top: 0; background: var(--oc-card); }
+.oc-posTable td { padding: 5px 4px; border-bottom: 1px solid var(--oc-soft); vertical-align: top; overflow-wrap: anywhere; }
+.oc-posTable b { color: var(--oc-strong); }
+.oc-posTable small { display: block; font-size: 11px; color: var(--oc-muted); }
+.oc-square { background: transparent; color: var(--oc-red); border: 1px solid var(--oc-red); border-radius: 4px; padding: 4px 8px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+.oc-square:hover:not(:disabled) { background: rgba(242, 54, 69, 0.16); }
+.oc-reset { justify-self: start; background: transparent; color: var(--oc-muted); border: 1px solid var(--oc-line); border-radius: 4px; padding: 3px 10px; cursor: pointer; }
+.oc-reset:hover { color: var(--oc-gold); border-color: var(--oc-gold); }
+
+@media (max-width: 860px) {
+  .oc-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .oc-trade { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 680px) {
+  /* Narrow screens do not render the Volume and ΔOI columns (see OptionChain.jsx), so the chain fits without sideways scrolling. */
+  .oc-head { flex-wrap: wrap; }
+  .oc-under { order: 3; width: 100%; justify-content: space-between; }
+  .oc-table thead tr:first-child th[colspan] { font-size: 10px; }
+  .oc-table td { padding: 0 2px; font-size: 10.5px; }
+  .oc-ltpBtn { padding: 2px 1px; }
+  .oc-table .oc-strike, .oc-table thead .oc-strikeHead { width: 64px; }
+  .oc-refresh { margin-left: 0; width: 100%; }
+}

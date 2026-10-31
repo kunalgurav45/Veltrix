@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AnalyticsPanel from "./components/AnalyticsPanel.jsx";
 import PaperTradingDrawer from "./paper/PaperTradingDrawer.jsx";
+import OptionChain from "./options/OptionChain.jsx";
 import SplashScreen from "./components/SplashScreen.jsx";
 import TopBar from "./components/TopBar.jsx";
 import TradingChart from "./components/TradingChart.jsx";
@@ -402,6 +403,7 @@ function App() {
         />
       </div>
       <PaperTradingDrawer api={API} ticker={ticker} price={currentPrice} currency={currency} quotes={quotes} />
+      <OptionChain api={API} ticker={ticker} price={currentPrice} currency={currency} />
     </div>
   );
 }

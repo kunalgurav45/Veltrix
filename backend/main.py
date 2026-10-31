@@ -23,6 +23,7 @@ from chart_data import (
     resolve_intraday_spec,
 )
 from instruments import load_instruments, search_instruments
+from options_data import NoOptionChain, build_chain_payload, frame_rows
 
 
 app = FastAPI(title="Stock Prediction API")
@@ -513,3 +514,44 @@ def predict_stock(ticker: str, days: Annotated[int, Query(ge=1, le=30)] = 7):
             status_code=500,
             detail="Market data provider request failed"
         )
+
+
+@app.get("/options/{ticker}")
+def get_option_chain(ticker: str, expiry: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}-\d{2}$")] = None):
+    """
+    Listed option chain (calls and puts) for one expiry, from Yahoo Finance.
+
+    Yahoo lists options for many US symbols but generally not for Indian stocks or indices; in that case
+    this returns 404 and the Option Chain screen falls back to its clearly-labelled simulated chain.
+    Data is unofficial and may be delayed. Change in open interest is not provided by the source.
+    """
+    ticker = normalize_ticker(ticker)
+    try:
+        stock = yf.Ticker(ticker)
+        expiries = list(_market_cache.get_or_set(f"opt-dates:{ticker}", lambda: tuple(stock.options or ())))
+        if not expiries:
+            raise NoOptionChain(ticker)
+        chosen = expiry if expiry in expiries else expiries[0]
+
+        def fetch_chain():
+            chain = stock.option_chain(chosen)
+            return frame_rows(chain.calls), frame_rows(chain.puts)
+
+        calls, puts = _market_cache.get_or_set(f"opt-chain:{ticker}:{chosen}", fetch_chain)
+        spot = None
+        try:
+            spot = stock.fast_info.get("last_price")
+        except Exception:
+            spot = None
+        return build_chain_payload(ticker, spot, expiries, chosen, calls, puts)
+
+    except NoOptionChain:
+        raise HTTPException(status_code=404, detail="No listed options are available for this symbol from the data provider.")
+
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        status, detail = classify_provider_error(error)
+        headers = {"Retry-After": "60"} if status == 429 else None
+        raise HTTPException(status_code=status, detail=detail, headers=headers)
