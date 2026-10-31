@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import AnalyticsPanel from "./components/AnalyticsPanel.jsx";
 import PaperTradingDrawer from "./paper/PaperTradingDrawer.jsx";
 import OptionChain from "./options/OptionChain.jsx";
+import GridLayout from "./grid/GridLayout.jsx";
 import SplashScreen from "./components/SplashScreen.jsx";
 import TopBar from "./components/TopBar.jsx";
 import TradingChart from "./components/TradingChart.jsx";
@@ -46,6 +47,7 @@ function App() {
   const [showForecast, setShowForecast] = useState(true);
   const [tablePage, setTablePage] = useState(0);
   const [chartType, setChartType] = useState("candles");
+  const [layout, setLayout] = useState("single"); // "single" (default) or "grid" (2x2 split screen)
   const [enabled, setEnabled] = useState({ volume: true });
   const [chartTheme, setChartTheme] = useState(() => {
     try { return localStorage.getItem("chartTheme") === "light" ? "light" : "dark"; } catch { return "dark"; }
@@ -299,13 +301,13 @@ function App() {
         onSubmit={searchStock} onPick={pickInstrument}
         period={period} onPeriod={selectPeriod} timeframe={effectiveTimeframe(barInterval, period)} onTimeframe={selectTimeframe}
         chartType={chartType} onChartType={setChartType} enabled={enabled} onToggleIndicator={toggleIndicator}
-        chartTheme={chartTheme} onToggleTheme={toggleTheme}
+        chartTheme={chartTheme} onToggleTheme={toggleTheme} layout={layout} onLayout={setLayout}
       />
       <div className="workspace">
         <Watchlist symbols={watchlist} quotes={quotes} refresh={quoteRefresh} active={ticker}
           onSelect={selectWatchSymbol} onRemove={removeFromWatchlist} onRefresh={() => setQuoteRefresh((count) => count + 1)} />
 
-        <main className="center">
+        <main className="center" hidden={layout === "grid"}>
           {!ticker ? (
             <section className="emptyState" aria-label="Getting started">
               <VeltrixLogo size={84} />
@@ -395,6 +397,7 @@ function App() {
             </>
           )}
         </main>
+        {layout === "grid" && <GridLayout api={API} />}
 
         <AnalyticsPanel
           ticker={ticker} currency={currency} forecastData={forecastData} forecastError={forecastError} days={forecastOptions.days}

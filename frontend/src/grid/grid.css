@@ -1,0 +1,75 @@
+/* VELTRIX Multi-Chart Grid (2x2) — every rule is scoped under .gl-*. Surfaces #141414 / #1F1F1F with the gold accent; plain CSS, no Tailwind. */
+
+/* In grid layout the single-chart column stays mounted (its state is kept) but is taken out of the layout. */
+.workspace > .center[hidden] { display: none; }
+
+.gl-root {
+  --gl-bg: #141414; --gl-card: #1F1F1F; --gl-line: #2a2e39; --gl-soft: #262626; --gl-text: #d1d4dc; --gl-strong: #f1f3f6; --gl-muted: #868993;
+  --gl-green: #089981; --gl-red: #f23645; --gl-gold: #d4af37;
+  display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; padding: 12px; overflow-x: hidden; overflow-y: auto;
+  background: var(--gl-bg); color: var(--gl-text); font-variant-numeric: tabular-nums;
+}
+.gl-root *, .gl-root *::before, .gl-root *::after { box-sizing: border-box; }
+.gl-root button, .gl-root input { font: inherit; }
+.gl-root button:focus-visible, .gl-root input:focus-visible { outline: 2px solid var(--gl-gold); outline-offset: 1px; }
+.gl-up { color: var(--gl-green); } .gl-down { color: var(--gl-red); }
+
+.gl-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; flex-shrink: 0; }
+.gl-head h2 { font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gl-strong); }
+.gl-tag { padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; color: var(--gl-gold); background: rgba(212, 175, 55, 0.12); border: 1px solid rgba(212, 175, 55, 0.4); white-space: nowrap; }
+.gl-tag--warn { color: #f39c12; background: rgba(243, 156, 18, 0.12); border-color: rgba(243, 156, 18, 0.4); }
+.gl-hint { flex: 1 1 260px; min-width: 0; margin: 0; color: var(--gl-muted); font-size: 12px; line-height: 1.5; }
+.gl-reset { margin-left: auto; padding: 4px 12px; min-height: 28px; background: transparent; color: var(--gl-text); border: 1px solid var(--gl-line); border-radius: 4px; cursor: pointer; font-weight: 600; }
+.gl-reset:hover { color: var(--gl-strong); border-color: var(--gl-gold); }
+
+/* The four cells always share the available height equally; the floor keeps charts usable on short screens (the root then scrolls). */
+.gl-grid { flex: 1 1 auto; min-height: 460px; display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+
+.gl-pane { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; padding: 8px; background: var(--gl-card); border: 1px solid var(--gl-line); border-radius: 6px; }
+.gl-paneHead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
+.gl-quote { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+.gl-name { font-size: 14px; font-weight: 700; color: var(--gl-strong); letter-spacing: 0.02em; overflow-wrap: anywhere; }
+.gl-price { font-size: 14px; color: var(--gl-strong); }
+.gl-abs { font-size: 12px; color: var(--gl-muted); }
+.gl-badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+.gl-badge--up { color: var(--gl-green); background: rgba(8, 153, 129, 0.16); }
+.gl-badge--down { color: var(--gl-red); background: rgba(242, 54, 69, 0.16); }
+.gl-badge--flat { color: var(--gl-muted); background: var(--gl-soft); }
+
+.gl-tools { display: inline-flex; align-items: center; gap: 6px; }
+.gl-seg { display: inline-flex; align-items: center; gap: 1px; padding: 2px; background: var(--gl-bg); border: 1px solid var(--gl-line); border-radius: 4px; }
+.gl-seg button { min-height: 24px; padding: 2px 8px; background: transparent; color: var(--gl-muted); border: 0; border-radius: 3px; cursor: pointer; font-weight: 600; }
+.gl-seg button:hover { color: var(--gl-strong); }
+.gl-seg button[aria-pressed="true"] { background: var(--gl-card); color: var(--gl-gold); box-shadow: inset 0 -2px 0 var(--gl-gold); }
+.gl-icon { width: 28px; height: 28px; background: transparent; color: var(--gl-muted); border: 1px solid var(--gl-line); border-radius: 4px; cursor: pointer; }
+.gl-icon:hover { color: var(--gl-gold); border-color: var(--gl-gold); }
+
+.gl-symbolForm { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.gl-symbolForm .selector { flex: 1 1 auto; min-width: 0; }
+.gl-symbolForm .selector input { width: 100%; min-height: 28px; padding: 4px 8px; background: var(--gl-bg); color: var(--gl-strong); border: 1px solid var(--gl-line); border-radius: 4px; }
+.gl-symbolForm .selector input:focus { border-color: var(--gl-gold); outline: none; }
+.gl-symbolForm .selector input::placeholder { color: #5d6270; }
+.gl-go { flex-shrink: 0; min-height: 28px; padding: 3px 12px; background: transparent; color: var(--gl-gold); border: 1px solid var(--gl-gold); border-radius: 4px; cursor: pointer; font-weight: 700; }
+.gl-go:hover { background: rgba(212, 175, 55, 0.12); }
+.gl-notice { margin: 0; color: #ff7b86; font-size: 12px; }
+
+.gl-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.gl-chartWrap { position: relative; flex: 1 1 auto; min-height: 0; border-radius: 4px; overflow: hidden; background: var(--gl-bg); }
+.gl-chart { position: absolute; inset: 0; }
+.gl-legend { position: absolute; z-index: 3; top: 6px; left: 8px; right: 64px; margin: 0; display: flex; flex-wrap: wrap; gap: 0 10px; pointer-events: none; font-size: 11px; line-height: 1.5; color: var(--gl-muted); }
+.gl-legend b { font-weight: 600; }
+.gl-state { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 12px; text-align: center; color: var(--gl-muted); background: var(--gl-bg); border-radius: 4px; overflow-wrap: anywhere; }
+.gl-state--error { color: #ff7b86; }
+.gl-retry { padding: 3px 10px; background: transparent; color: var(--gl-gold); border: 1px solid var(--gl-gold); border-radius: 4px; cursor: pointer; }
+
+@media (max-width: 760px) {
+  .gl-root { padding: 8px; overflow-y: visible; }
+  .gl-grid { min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: 340px; }
+  .gl-reset { margin-left: 0; }
+}
+
+/* Suggestion lists: bottom-row panes open upward so the list stays inside the grid instead of forcing a scrollbar. */
+.gl-symbolForm .suggestions { max-height: 220px; }
+@media (min-width: 761px) {
+  .gl-pane:nth-child(n + 3) .gl-symbolForm .suggestions, .gl-pane:nth-child(n + 3) .gl-symbolForm .suggestStatus { top: auto; bottom: calc(100% + 4px); }
+}

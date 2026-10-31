@@ -10,7 +10,7 @@ const CHART_TYPES = [["candles", "Candles"], ["line", "Line"], ["area", "Area"],
 /** Brand, symbol search, timeframe, chart type and indicator switches. */
 export default function TopBar({
   api, market, onMarket, tickerInput, onTickerInput, onSubmit, onPick,
-  period, onPeriod, timeframe, onTimeframe, chartType, onChartType, enabled, onToggleIndicator, chartTheme, onToggleTheme,
+  period, onPeriod, timeframe, onTimeframe, chartType, onChartType, enabled, onToggleIndicator, chartTheme, onToggleTheme, layout = "single", onLayout,
 }) {
   return (
     <header className="topbar">
@@ -32,6 +32,12 @@ export default function TopBar({
         <button type="button" className="btn btn--ghost themeToggle" aria-pressed={chartTheme === "light"} onClick={onToggleTheme}>
           {chartTheme === "dark" ? "Light chart" : "Dark chart"}
         </button>
+        {onLayout && (
+          <div className="segmented periods" role="group" aria-label="Chart layout">
+            <button type="button" aria-pressed={layout === "single"} title="One chart with all indicators" onClick={() => onLayout("single")}>Single</button>
+            <button type="button" aria-pressed={layout === "grid"} title="Four independent charts in a 2x2 split screen" onClick={() => onLayout("grid")}>2×2 Grid</button>
+          </div>
+        )}
       </div>
       <div className="topbarRow topbarRow--tools">
         <div className="segmented periods" role="group" aria-label="Chart range">
