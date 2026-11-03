@@ -14,6 +14,7 @@ import {
 } from "./chart/chartData.js";
 import { effectiveTimeframe, intervalForPeriod, intervalQuery, periodForTimeframe } from "./chart/timeframes.js";
 import { formatPercent, marketStats, parseWatchlist, quoteFromHistory, technicalSignals } from "./chart/signals.js";
+import { proChartInfo } from "./procharts/proChartLogic.js";
 import "./App.css";
 
 const API = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
@@ -269,12 +270,14 @@ function App() {
     () => (plotForecast ? forecastLineData(visible.at(-1), forecastData.predictions) : []),
     [plotForecast, visible, forecastData],
   );
+  const proInfo = proChartInfo(chartType);
   const notes = chartType === "renko"
     ? [{ key: "renko", level: "info", text: "Renko draws price-only bricks (box size = ATR 14 of the bars on screen). Volume, indicators and the forecast line are not drawn in this view." }]
-    : indicatorNotes({
+    : proInfo?.slotted ? proInfo.notes
+    : [...(proInfo?.notes ?? []), ...indicatorNotes({
       enabled, candleCount: chartModel.allCandles.length, indicators: chartModel.allIndicators,
       visibleStart: chartModel.start, visibleEnd: chartModel.end, visibleCandles: visible,
-    });
+    })];
   const pageCount = Math.max(1, Math.ceil(visible.length / 50));
   const page = Math.min(tablePage, pageCount - 1);
   const datasetKey = `${ticker}|${period}|${startDate}|${endDate}|${visible[0]?.time ?? ""}|${visible.at(-1)?.time ?? ""}`;

@@ -3,6 +3,7 @@ import VeltrixLogo from "./VeltrixLogo.jsx";
 import { INDICATORS } from "../chart/chartData.js";
 import { TIMEFRAMES } from "../chart/timeframes.js";
 import { ADVANCED_CHART_TYPES } from "../chart/advancedCharts.js";
+import ProChartMenu from "../procharts/ProChartMenu.jsx";
 
 const RANGES = [["1D", "1D"], ["1W", "1W"], ["1M", "1M"], ["3M", "3M"], ["6M", "6M"], ["1Y", "1Y"], ["5Y", "5Y"], ["MAX", "MAX"], ["CUSTOM", "Custom"]];
 const CHART_TYPES = [["candles", "Candles"], ["line", "Line"], ["area", "Area"], ...ADVANCED_CHART_TYPES];
@@ -55,6 +56,7 @@ export default function TopBar({
           {CHART_TYPES.map(([key, label]) => (
             <button type="button" key={key} aria-pressed={chartType === key} onClick={() => onChartType(key)}>{label}</button>
           ))}
+          <ProChartMenu chartType={chartType} onChartType={onChartType} />
         </div>
         <div className="indicatorSwitches" role="group" aria-label="Indicators">
           {INDICATORS.map(({ key, label }) => (

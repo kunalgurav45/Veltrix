@@ -26,5 +26,5 @@ export const INDICATOR_COLORS = {
   sma20: "#f39c12", sma50: "#4aa3ff", ema20: "#c77dff",
   bollinger: "#8a94a6", supertrend: "#089981", rsi14: "#d4af37", macd: "#4aa3ff", macdSignal: "#f39c12",
   vwap: "#ec407a", ichimoku: "#4f8bff", ichimokuKijun: "#ff7a59", ichimokuChikou: "#26c6da",
-  stochastic: "#4aa3ff", stochasticD: "#f39c12",
+  stochastic: "#4aa3ff", stochasticD: "#f39c12", volumeprofile: "#d4af37",
 };

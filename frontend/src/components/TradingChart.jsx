@@ -11,6 +11,10 @@ import { INDICATOR_COLORS, THEMES } from "../chart/themes.js";
 import {
   baselineReference, heikinAshiCandles, renkoBricks, renkoIndexFromTime, renkoSeriesData,
 } from "../chart/advancedCharts.js";
+import { addProMainSeries, addProSlotSeries } from "../procharts/proChartRenderers.js";
+import {
+  buildSlotModel, isProChartType, isSlotChartType, proLegend, proSlotLegend, volumeProfile,
+} from "../procharts/proChartLogic.js";
 
 const MAIN_HEIGHT = 460;
 const PANEL_HEIGHT = 150;
@@ -54,10 +58,15 @@ export default function TradingChart({
 
   const isRenko = chartType === "renko";
   const haCandles = useMemo(() => (chartType === "heikinashi" ? heikinAshiCandles(candles) : null), [chartType, candles]);
-  const renko = useMemo(() => (isRenko ? renkoBricks(candles) : null), [isRenko, candles]);
+  // Slot charts (Renko, Kagi, Point & Figure, Line Break, Range) share this path: bricks on evenly spaced synthetic slots.
+  const renko = useMemo(
+    () => (isRenko ? renkoBricks(candles) : isSlotChartType(chartType) ? buildSlotModel(chartType, candles) : null),
+    [isRenko, chartType, candles],
+  );
+  const profile = useMemo(() => (chartType === "volumeprofile" ? volumeProfile(candles) : null), [chartType, candles]);
   const baseline = useMemo(() => (chartType === "baseline" ? baselineReference(candles) : null), [chartType, candles]);
 
-  const panelCount = isRenko ? 0 : (enabled.rsi14 ? 1 : 0) + (enabled.macd ? 1 : 0) + (enabled.stochastic ? 1 : 0);
+  const panelCount = renko ? 0 : (enabled.rsi14 ? 1 : 0) + (enabled.macd ? 1 : 0) + (enabled.stochastic ? 1 : 0);
   const height = MAIN_HEIGHT + panelCount * PANEL_HEIGHT;
   const indexByTime = useMemo(() => new Map(candles.map((candle, index) => [candle.time, index])), [candles]);
   const forecastByTime = useMemo(() => new Map(forecast.map((point) => [point.time, point.value])), [forecast]);
@@ -95,7 +104,9 @@ export default function TradingChart({
       upColor: theme.up, downColor: theme.down, wickUpColor: theme.up, wickDownColor: theme.down, borderVisible: false,
     };
     let main;
-    if (renko) {
+    if (renko?.proType) {
+      main = addProSlotSeries(chart, renko, theme);
+    } else if (renko) {
       main = chart.addSeries(CandlestickSeries, { ...candleOptions, wickVisible: false });
       main.setData(renkoSeriesData(renko.bricks));
     } else if (chartType === "heikinashi") {
@@ -117,6 +128,8 @@ export default function TradingChart({
     } else if (chartType === "area") {
       main = chart.addSeries(AreaSeries, { lineColor: theme.line, topColor: theme.areaTop, bottomColor: theme.areaBottom, lineWidth: 2 });
       main.setData(lineSeriesData(candles));
+    } else if (isProChartType(chartType)) {
+      main = addProMainSeries(chart, chartType, { candles, theme, profile });
     } else {
       main = chart.addSeries(CandlestickSeries, {
         upColor: theme.up, downColor: theme.down, wickUpColor: theme.up, wickDownColor: theme.down, borderVisible: false,
@@ -212,7 +225,7 @@ export default function TradingChart({
 
     chart.subscribeCrosshairMove((param) => setHoverTime(param.time === undefined ? null : normalizeTimeKey(param.time)));
 
-    const rangeKey = renko ? `${datasetKey}|renko` : datasetKey; // brick slots differ from bar slots
+    const rangeKey = renko ? `${datasetKey}|${chartType}` : datasetKey; // brick slots differ from bar slots (and between slot charts)
     const saved = savedRange.current;
     if (saved.key === rangeKey && saved.range) chart.timeScale().setVisibleLogicalRange(saved.range);
     else chart.timeScale().fitContent();
@@ -221,18 +234,19 @@ export default function TradingChart({
       try { savedRange.current = { key: rangeKey, range: chart.timeScale().getVisibleLogicalRange() }; } catch { /* chart already gone */ }
       chart.remove();
     };
-  }, [candles, indicators, chartType, enabled, themeName, currency, intraday, forecast, datasetKey, haCandles, renko, baseline]);
+  }, [candles, indicators, chartType, enabled, themeName, currency, intraday, forecast, datasetKey, haCandles, renko, baseline, profile]);
 
   const renkoHover = renko && typeof hoverTime === "number" ? renko.bricks[renkoIndexFromTime(hoverTime)] : null;
   const hovered = !renko && hoverTime !== null && indexByTime.has(hoverTime) ? indexByTime.get(hoverTime) : null;
   const forecastValue = !renko && hovered === null && hoverTime !== null ? forecastByTime.get(hoverTime) : undefined;
   const activeIndex = hovered ?? candles.length - 1;
   const legendSource = haCandles || candles; // Heikin-Ashi shows its own smoothed OHLC; volume is the real one
-  let legend = renko ? renkoLegend(renko, renkoHover, candles, currency) : buildLegend({
+  let legend = renko ? (renko.proType ? proSlotLegend(renko, renkoHover, candles, currency) : renkoLegend(renko, renkoHover, candles, currency)) : buildLegend({
     candle: legendSource[activeIndex], previousClose: activeIndex > 0 ? legendSource[activeIndex - 1].close : null,
     indicators, index: activeIndex, enabled, currency,
   });
   if (legend && haCandles) legend = { ...legend, title: `Heikin-Ashi ${legend.title}` };
+  if (legend && !renko && isProChartType(chartType)) legend = proLegend(chartType, legend, { candle: candles[activeIndex], profile, currency });
   if (legend && baseline !== null && !renko && chartType === "baseline") {
     const diff = ((candles[activeIndex].close - baseline) / baseline) * 100;
     legend = { ...legend, change: { text: `${diff >= 0 ? "+" : ""}${diff.toFixed(2)}% vs base ${formatPrice(baseline, currency)}`, tone: diff >= 0 ? "up" : "down" } };
