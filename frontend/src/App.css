@@ -263,3 +263,14 @@ thead th { position: sticky; top: 0; background: var(--panel-2); color: var(--mu
 .statGrid { display: grid; gap: 7px; }
 .analytics .badge { min-width: 64px; }
 .forecastPath { margin-top: 2px; }
+
+/* ----- Chart type buttons: every chart name inline in ONE row (no dropdown, no wrapping, no scroll container) -----
+   The font and padding scale together (em) with the window width so the whole row fits on one line; it needs
+   about 98em + 20px, so the font-size below is (window width - row padding - that 20px) / 100. */
+.segmented.chartTypes { flex-wrap: nowrap; max-width: 100%; overflow: visible; font-size: clamp(8px, calc((100vw - 56px) / 100), 13px); }
+.segmented.chartTypes button { flex: 0 0 auto; white-space: nowrap; font-size: inherit; padding: 4px 0.55em; }
+/* Below about 830px even 8px text cannot hold 15 names on one line, so only there the row may wrap instead of overflowing the page. */
+@media (max-width: 830px) {
+  .segmented.chartTypes { flex-wrap: wrap; font-size: 13px; }
+  .segmented.chartTypes button { padding: 4px 7px; }
+}

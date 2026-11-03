@@ -1,6 +1,6 @@
 // Pure helpers that turn API data into chart-ready series. No React, no DOM,
 // no network: everything here is unit-tested with `node --test`.
-import { MIN_BARS, bollinger, ema, ichimoku, macd, rsi, sma, stochastic, supertrend, vwap } from "./indicators.js";
+import { MIN_BARS, adx, atr, bollinger, ema, ichimoku, macd, obv, rsi, sma, stochRsi, stochastic, supertrend, vwap } from "./indicators.js";
 import { cloudPoints } from "./ichimokuCloud.js";
 
 export const RANGES = [
@@ -27,12 +27,17 @@ export const INDICATORS = [
   { key: "rsi14", label: "RSI 14" },
   { key: "macd", label: "MACD" },
   { key: "stochastic", label: "Stochastic" },
+  { key: "stochrsi", label: "Stoch RSI" },
+  { key: "atr14", label: "ATR" },
+  { key: "adx14", label: "ADX" },
+  { key: "obv", label: "OBV" },
 ];
 
 export const INDICATOR_LABELS = {
   sma20: "SMA 20", sma50: "SMA 50", ema20: "EMA 20", rsi14: "RSI 14",
   macd: "MACD (12, 26, 9)", bollinger: "Bollinger Bands (20, 2)", supertrend: "Supertrend (10, 3)",
   vwap: "VWAP", ichimoku: "Ichimoku Cloud (9, 26, 52)", stochastic: "Stochastic (14, 3, 3)",
+  stochrsi: "Stoch RSI (14, 14, 3, 3)", atr14: "ATR 14", adx14: "ADX 14", obv: "OBV",
 };
 
 const isNum = (value) => typeof value === "number" && Number.isFinite(value);
@@ -113,6 +118,7 @@ export function computeIndicators(candles) {
     rsi14: rsi(closes, 14), macd: macd(closes, 12, 26, 9), bollinger: bollinger(closes, 20, 2),
     supertrend: supertrend(candles, 10, 3),
     vwap: vwap(candles), ichimoku: ichimoku(candles, 9, 26, 52, 26), stochastic: stochastic(candles, 14, 3, 3),
+    stochrsi: stochRsi(closes, 14, 14, 3, 3), atr14: atr(candles, 14), adx14: adx(candles, 14), obv: obv(candles),
   };
 }
 
@@ -136,6 +142,10 @@ export function sliceIndicators(indicators, start, end) {
     vwap: { line: cut(indicators.vwap.line), session: cut(indicators.vwap.session), anchor: indicators.vwap.anchor },
     ichimoku: sliceIchimoku(indicators.ichimoku, start, end),
     stochastic: { k: cut(indicators.stochastic.k), d: cut(indicators.stochastic.d) },
+    stochrsi: { k: cut(indicators.stochrsi.k), d: cut(indicators.stochrsi.d) },
+    atr14: cut(indicators.atr14),
+    adx14: { adx: cut(indicators.adx14.adx), plusDi: cut(indicators.adx14.plusDi), minusDi: cut(indicators.adx14.minusDi) },
+    obv: cut(indicators.obv),
   };
 }
 
@@ -327,6 +337,19 @@ export function buildLegend({ candle, previousClose = null, indicators, index, e
       const st = indicators.stochastic;
       studies.push({ key: "stochastic", label: INDICATOR_LABELS.stochastic, text: `%K ${text(at(st.k), currency)} · %D ${text(at(st.d), currency)}` });
     }
+    if (enabled.stochrsi) {
+      const sr = indicators.stochrsi;
+      studies.push({ key: "stochrsi", label: INDICATOR_LABELS.stochrsi, text: `%K ${text(at(sr.k), currency)} · %D ${text(at(sr.d), currency)}` });
+    }
+    if (enabled.atr14) studies.push({ key: "atr14", label: INDICATOR_LABELS.atr14, text: text(at(indicators.atr14), currency) });
+    if (enabled.adx14) {
+      const a = indicators.adx14;
+      studies.push({ key: "adx14", label: INDICATOR_LABELS.adx14, text: `ADX ${text(at(a.adx), currency)} · +DI ${text(at(a.plusDi), currency)} · -DI ${text(at(a.minusDi), currency)}` });
+    }
+    if (enabled.obv) {
+      const value = at(indicators.obv);
+      studies.push({ key: "obv", label: INDICATOR_LABELS.obv, text: isNum(value) ? formatVolume(value, currency) : "--" });
+    }
   }
   return {
     title: formatChartTime(candle.time),
@@ -343,7 +366,8 @@ export function buildLegend({ candle, previousClose = null, indicators, index, e
 const primaryValues = (key, indicators) => (
   key === "macd" ? indicators.macd.signal : key === "bollinger" ? indicators.bollinger.upper
     : key === "supertrend" ? indicators.supertrend.line : key === "vwap" ? indicators.vwap.line
-      : key === "ichimoku" ? indicators.ichimoku.kijun : key === "stochastic" ? indicators.stochastic.k : indicators[key]
+      : key === "ichimoku" ? indicators.ichimoku.kijun : key === "stochastic" ? indicators.stochastic.k
+        : key === "stochrsi" ? indicators.stochrsi.k : key === "adx14" ? indicators.adx14.adx : indicators[key]
 );
 
 /** Honest messages when an indicator cannot be drawn (or only partly) for the data we really have. */
@@ -374,6 +398,9 @@ export function indicatorNotes({ enabled, candleCount, indicators, visibleStart,
     } else if (visibleCandles.length && !isDaily) {
       notes.push({ key: "ichimokuCloud", level: "info", text: "On intraday charts the Ichimoku cloud stops at the last bar; it is projected ahead on daily bars only." });
     }
+  }
+  if (enabled.obv && candleCount >= MIN_BARS.obv && visibleCandles.length && visibleCandles.every((candle) => !candle.volume)) {
+    notes.push({ key: "obvVolume", level: "info", text: "OBV is built from volume and the data provider reports none for this instrument (common for indices), so the line stays flat." });
   }
   if (enabled.volume && visibleCandles.length && visibleCandles.every((candle) => !candle.volume)) {
     notes.push({ key: "volume", level: "info", text: "The data provider reports no volume for this instrument (common for indices)." });

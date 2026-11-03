@@ -18,6 +18,7 @@ import {
 
 const MAIN_HEIGHT = 460;
 const PANEL_HEIGHT = 150;
+const compactNumber = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 2 }); // OBV axis: 1.2M instead of 1,200,000
 
 const overlayOptions = (color, extra = {}) => ({
   color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...extra,
@@ -66,7 +67,8 @@ export default function TradingChart({
   const profile = useMemo(() => (chartType === "volumeprofile" ? volumeProfile(candles) : null), [chartType, candles]);
   const baseline = useMemo(() => (chartType === "baseline" ? baselineReference(candles) : null), [chartType, candles]);
 
-  const panelCount = renko ? 0 : (enabled.rsi14 ? 1 : 0) + (enabled.macd ? 1 : 0) + (enabled.stochastic ? 1 : 0);
+  const panelCount = renko ? 0 : (enabled.rsi14 ? 1 : 0) + (enabled.macd ? 1 : 0) + (enabled.stochastic ? 1 : 0)
+    + (enabled.stochrsi ? 1 : 0) + (enabled.atr14 ? 1 : 0) + (enabled.adx14 ? 1 : 0) + (enabled.obv ? 1 : 0);
   const height = MAIN_HEIGHT + panelCount * PANEL_HEIGHT;
   const indexByTime = useMemo(() => new Map(candles.map((candle, index) => [candle.time, index])), [candles]);
   const forecastByTime = useMemo(() => new Map(forecast.map((point) => [point.time, point.value])), [forecast]);
@@ -214,6 +216,39 @@ export default function TradingChart({
         for (const price of [80, 20]) {
           kSeries.createPriceLine({ price, color: theme.crosshair, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: "" });
         }
+      }
+
+      // Stoch RSI, ATR, ADX and OBV: one pane each, stacked below the panes above in toolbar order.
+      let extraPane = 1 + (enabled.rsi14 ? 1 : 0) + (enabled.macd ? 1 : 0) + (enabled.stochastic ? 1 : 0);
+      const paneLine = (color, pane, extra = {}) => chart.addSeries(LineSeries, { color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, ...extra }, pane);
+      if (enabled.stochrsi) {
+        const { k, d } = indicators.stochrsi;
+        const kSeries = paneLine(INDICATOR_COLORS.stochrsi, extraPane, { autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) });
+        kSeries.setData(indicatorLineData(candles, k));
+        paneLine(INDICATOR_COLORS.stochrsiD, extraPane).setData(indicatorLineData(candles, d));
+        for (const price of [80, 20]) {
+          kSeries.createPriceLine({ price, color: theme.crosshair, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: "" });
+        }
+        extraPane += 1;
+      }
+      if (enabled.atr14) {
+        paneLine(INDICATOR_COLORS.atr14, extraPane).setData(indicatorLineData(candles, indicators.atr14));
+        extraPane += 1;
+      }
+      if (enabled.adx14) {
+        const { adx, plusDi, minusDi } = indicators.adx14;
+        const adxSeries = paneLine(INDICATOR_COLORS.adx14, extraPane);
+        adxSeries.setData(indicatorLineData(candles, adx));
+        paneLine(theme.up, extraPane, { lineWidth: 1 }).setData(indicatorLineData(candles, plusDi));
+        paneLine(theme.down, extraPane, { lineWidth: 1 }).setData(indicatorLineData(candles, minusDi));
+        adxSeries.createPriceLine({ price: 25, color: theme.crosshair, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: "" });
+        extraPane += 1;
+      }
+      if (enabled.obv) {
+        const obvSeries = paneLine(INDICATOR_COLORS.obv, extraPane, {
+          priceFormat: { type: "custom", minMove: 1, formatter: (value) => compactNumber.format(value) },
+        });
+        obvSeries.setData(indicatorLineData(candles, indicators.obv));
       }
     }
 

@@ -280,7 +280,149 @@ export function stochastic(candles, kPeriod = 14, kSmooth = 3, dPeriod = 3) {
   return { k, d: sma(k, dPeriod) };
 }
 
+/**
+ * Stochastic RSI (default 14, 14, 3, 3) as on TradingView: the stochastic formula applied to the RSI
+ * instead of the price. Raw = (RSI - lowest RSI) / (highest RSI - lowest RSI) x 100 over `stochPeriod`
+ * RSI values, %K is its `kSmooth`-bar SMA and %D the `dPeriod`-bar SMA of %K. A window where the RSI
+ * does not move has no raw value (division by zero) and is left as a gap rather than invented.
+ */
+export function stochRsi(values, rsiPeriod = 14, stochPeriod = 14, kSmooth = 3, dPeriod = 3) {
+  assertPeriod(rsiPeriod, "rsiPeriod");
+  assertPeriod(stochPeriod, "stochPeriod");
+  assertPeriod(kSmooth, "kSmooth");
+  assertPeriod(dPeriod, "dPeriod");
+  const rsiValues = rsi(values, rsiPeriod);
+  const raw = emptyLike(values);
+  for (let i = stochPeriod - 1; i < rsiValues.length; i += 1) {
+    let highest = -Infinity;
+    let lowest = Infinity;
+    let finite = true;
+    for (let j = i - stochPeriod + 1; j <= i; j += 1) {
+      if (!isNum(rsiValues[j])) { finite = false; break; }
+      if (rsiValues[j] > highest) highest = rsiValues[j];
+      if (rsiValues[j] < lowest) lowest = rsiValues[j];
+    }
+    if (finite && highest > lowest) raw[i] = ((rsiValues[i] - lowest) / (highest - lowest)) * 100;
+  }
+  const k = sma(raw, kSmooth);
+  return { k, d: sma(k, dPeriod) };
+}
+
+/** True range of bar `index`: the first bar has no previous close, so it is just high - low. */
+function trueRangeAt(candles, index) {
+  const { high, low } = candles[index] || {};
+  const previousClose = index > 0 ? candles[index - 1]?.close : null;
+  if (!isNum(high) || !isNum(low)) return null;
+  if (index === 0) return high - low;
+  if (!isNum(previousClose)) return null;
+  return Math.max(high - low, Math.abs(high - previousClose), Math.abs(low - previousClose));
+}
+
+/**
+ * Average True Range (default 14), Wilder smoothing as on TradingView: the first value (at index
+ * period - 1) is the plain average of the first `period` true ranges, after that
+ * ATR = (previous ATR x (period - 1) + true range) / period. In price units.
+ */
+export function atr(candles, period = 14) {
+  assertPeriod(period);
+  const out = emptyLike(candles);
+  let run = 0; // consecutive bars with a usable true range
+  let sum = 0;
+  let previous = null;
+  for (let i = 0; i < candles.length; i += 1) {
+    const trueRange = trueRangeAt(candles, i);
+    if (trueRange === null) { run = 0; sum = 0; previous = null; continue; } // a broken bar restarts the warm-up instead of being guessed
+    run += 1;
+    if (previous !== null) {
+      previous = (previous * (period - 1) + trueRange) / period;
+      out[i] = previous;
+    } else {
+      sum += trueRange;
+      if (run === period) { previous = sum / period; out[i] = previous; }
+    }
+  }
+  return out;
+}
+
+/**
+ * Average Directional Index (default 14) with Wilder smoothing. +DM / -DM / true range are smoothed
+ * as running Wilder sums (first sum = the first `period` values from bar 1), +DI / -DI are those
+ * sums relative to the smoothed true range (x 100) and DX = |+DI - -DI| / (+DI + -DI) x 100. ADX is the
+ * average of the first `period` DX values, then (previous ADX x (period - 1) + DX) / period. The
+ * first +DI / -DI is at index `period`, the first ADX at index 2 x period - 1. No directional
+ * movement at all gives DX 0 (the TradingView convention). Needs clean OHLC; a bad bar leaves gaps.
+ */
+export function adx(candles, period = 14) {
+  assertPeriod(period);
+  const n = candles.length;
+  const adxOut = emptyLike(candles);
+  const plusDi = emptyLike(candles);
+  const minusDi = emptyLike(candles);
+  if (n < period + 1) return { adx: adxOut, plusDi, minusDi };
+  const clean = candles.every((candle) => candle && [candle.high, candle.low, candle.close].every(isNum));
+  if (!clean) return { adx: adxOut, plusDi, minusDi };
+  let smoothTr = 0;
+  let smoothPlus = 0;
+  let smoothMinus = 0;
+  let adxValue = null;
+  let dxSum = 0;
+  let dxCount = 0;
+  for (let i = 1; i < n; i += 1) {
+    const up = candles[i].high - candles[i - 1].high;
+    const down = candles[i - 1].low - candles[i].low;
+    const plus = up > down && up > 0 ? up : 0;
+    const minus = down > up && down > 0 ? down : 0;
+    const trueRange = trueRangeAt(candles, i);
+    if (i <= period) {
+      smoothTr += trueRange; smoothPlus += plus; smoothMinus += minus;
+      if (i < period) continue;
+    } else {
+      smoothTr = smoothTr - smoothTr / period + trueRange;
+      smoothPlus = smoothPlus - smoothPlus / period + plus;
+      smoothMinus = smoothMinus - smoothMinus / period + minus;
+    }
+    if (smoothTr <= 0) continue; // a window with no range at all has no directional indicators
+    const pdi = (smoothPlus / smoothTr) * 100;
+    const mdi = (smoothMinus / smoothTr) * 100;
+    plusDi[i] = pdi;
+    minusDi[i] = mdi;
+    const total = pdi + mdi;
+    const dx = total === 0 ? 0 : (Math.abs(pdi - mdi) / total) * 100;
+    if (adxValue === null) {
+      dxSum += dx; dxCount += 1;
+      if (dxCount === period) { adxValue = dxSum / period; adxOut[i] = adxValue; }
+    } else {
+      adxValue = (adxValue * (period - 1) + dx) / period;
+      adxOut[i] = adxValue;
+    }
+  }
+  return { adx: adxOut, plusDi, minusDi };
+}
+
+/**
+ * On-Balance Volume: a running total that adds the bar's volume when the close is above the previous
+ * close, subtracts it when below and leaves it unchanged when equal. It starts at 0 on the first bar,
+ * so only changes in the line mean anything (the level depends on where the history starts). Bars
+ * with a non-finite close are left as gaps and the running total carries over them; missing volume
+ * counts as 0 (indices usually report none, which gives a flat line).
+ */
+export function obv(candles) {
+  const out = emptyLike(candles);
+  let total = 0;
+  let previousClose = null;
+  for (let i = 0; i < candles.length; i += 1) {
+    const { close, volume } = candles[i] || {};
+    if (!isNum(close)) continue;
+    const traded = isNum(volume) && volume > 0 ? volume : 0;
+    if (previousClose !== null) total += close > previousClose ? traded : close < previousClose ? -traded : 0;
+    previousClose = close;
+    out[i] = total;
+  }
+  return out;
+}
+
 /** Bars of history each indicator needs before its first value. */
 export const MIN_BARS = {
   sma20: 20, sma50: 50, ema20: 20, rsi14: 15, macd: 34, bollinger: 20, supertrend: 10, vwap: 1, ichimoku: 26, stochastic: 16,
+  stochrsi: 30, atr14: 14, adx14: 28, obv: 2,
 };

@@ -3,10 +3,12 @@ import VeltrixLogo from "./VeltrixLogo.jsx";
 import { INDICATORS } from "../chart/chartData.js";
 import { TIMEFRAMES } from "../chart/timeframes.js";
 import { ADVANCED_CHART_TYPES } from "../chart/advancedCharts.js";
-import ProChartMenu from "../procharts/ProChartMenu.jsx";
+import { PRO_CHART_GROUPS } from "../procharts/proChartLogic.js";
 
 const RANGES = [["1D", "1D"], ["1W", "1W"], ["1M", "1M"], ["3M", "3M"], ["6M", "6M"], ["1Y", "1Y"], ["5Y", "5Y"], ["MAX", "MAX"], ["CUSTOM", "Custom"]];
-const CHART_TYPES = [["candles", "Candles"], ["line", "Line"], ["area", "Area"], ...ADVANCED_CHART_TYPES];
+// Every chart type is a plain inline button in one row: the basic types, Heikin-Ashi / Renko / Baseline, then the pro types.
+const PRO_TYPES = PRO_CHART_GROUPS.flatMap((group) => group.types.map(([key, label, hint]) => [key, label, hint]));
+const CHART_TYPES = [["candles", "Candles"], ["line", "Line"], ["area", "Area"], ...ADVANCED_CHART_TYPES, ...PRO_TYPES];
 
 /** Brand, symbol search, timeframe, chart type and indicator switches. */
 export default function TopBar({
@@ -52,11 +54,10 @@ export default function TopBar({
             {TIMEFRAMES.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
           </select>
         </div>
-        <div className="segmented periods" role="group" aria-label="Chart type">
-          {CHART_TYPES.map(([key, label]) => (
-            <button type="button" key={key} aria-pressed={chartType === key} onClick={() => onChartType(key)}>{label}</button>
+        <div className="segmented periods chartTypes" role="group" aria-label="Chart type">
+          {CHART_TYPES.map(([key, label, hint]) => (
+            <button type="button" key={key} title={hint ? `${label}: ${hint}` : label} aria-pressed={chartType === key} onClick={() => onChartType(key)}>{label}</button>
           ))}
-          <ProChartMenu chartType={chartType} onChartType={onChartType} />
         </div>
         <div className="indicatorSwitches" role="group" aria-label="Indicators">
           {INDICATORS.map(({ key, label }) => (
