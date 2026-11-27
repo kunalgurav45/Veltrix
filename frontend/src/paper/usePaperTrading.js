@@ -83,5 +83,5 @@ export default function usePaperTrading({ api, activeSymbol, activePrice, quotes
   };
   const reset = () => setState(initialState());
 
-  return { state, summary, priceFor, buy, placeOrder, cancel, close, reset };
+  return { state, summary, priceFor, buy, placeOrder, cancel, close, reset, setState };
 }

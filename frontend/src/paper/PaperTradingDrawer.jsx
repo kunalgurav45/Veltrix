@@ -3,6 +3,7 @@ import { formatPrice } from "../chart/chartData.js";
 import { PRODUCTS, positionMetrics } from "./paperLogic.js";
 import usePaperTrading from "./usePaperTrading.js";
 import PortfolioAnalytics from "./PortfolioAnalytics.jsx";
+import useScalperBridge from "../scalper/useScalperBridge.js";
 import "./paper.css";
 
 const inr = (value) => formatPrice(value, "INR");
@@ -22,7 +23,8 @@ function SymbolName({ symbol }) {
  *  ticker (active symbol), price (live/latest price), currency, api (backend base URL), quotes (watchlist quotes).
  */
 export default function PaperTradingDrawer({ api, ticker, price, currency, quotes }) {
-  const { state, summary, priceFor, buy, placeOrder, cancel, close, reset } = usePaperTrading({ api, activeSymbol: ticker, activePrice: price, quotes });
+  const { state, summary, priceFor, buy, placeOrder, cancel, close, reset, setState } = usePaperTrading({ api, activeSymbol: ticker, activePrice: price, quotes });
+  useScalperBridge({ state, setState, priceFor, ticker, currency }); // lets Scalper mode trade through this same wallet
   const [open, setOpen] = useState(false);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [qty, setQty] = useState("1");

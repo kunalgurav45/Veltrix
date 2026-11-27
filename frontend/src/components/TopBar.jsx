@@ -1,4 +1,5 @@
 import StockSelector from "./StockSelector.jsx";
+import ScalperToggle from "../scalper/ScalperToggle.jsx";
 import VeltrixLogo from "./VeltrixLogo.jsx";
 import { INDICATORS } from "../chart/chartData.js";
 import { TIMEFRAMES } from "../chart/timeframes.js";
@@ -13,7 +14,7 @@ const CHART_TYPES = [["candles", "Candles"], ["line", "Line"], ["area", "Area"],
 /** Brand, symbol search, timeframe, chart type and indicator switches. */
 export default function TopBar({
   api, market, onMarket, tickerInput, onTickerInput, onSubmit, onPick,
-  period, onPeriod, timeframe, onTimeframe, chartType, onChartType, enabled, onToggleIndicator, chartTheme, onToggleTheme, layout = "single", onLayout,
+  period, onPeriod, timeframe, onTimeframe, chartType, onChartType, enabled, onToggleIndicator, chartTheme, onToggleTheme, layout = "single", onLayout, scalper = false, onScalper,
 }) {
   return (
     <header className="topbar">
@@ -41,6 +42,7 @@ export default function TopBar({
             <button type="button" aria-pressed={layout === "grid"} title="Four independent charts in a 2x2 split screen" onClick={() => onLayout("grid")}>2×2 Grid</button>
           </div>
         )}
+        {onScalper && <ScalperToggle on={scalper} onChange={onScalper} />}
       </div>
       <div className="topbarRow topbarRow--tools">
         <div className="segmented periods" role="group" aria-label="Chart range">

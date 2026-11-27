@@ -3,6 +3,7 @@ import AnalyticsPanel from "./components/AnalyticsPanel.jsx";
 import PaperTradingDrawer from "./paper/PaperTradingDrawer.jsx";
 import OptionChain from "./options/OptionChain.jsx";
 import GridLayout from "./grid/GridLayout.jsx";
+import ScalperHud from "./scalper/ScalperHud.jsx";
 import SplashScreen from "./components/SplashScreen.jsx";
 import TopBar from "./components/TopBar.jsx";
 import TradingChart from "./components/TradingChart.jsx";
@@ -49,6 +50,7 @@ function App() {
   const [tablePage, setTablePage] = useState(0);
   const [chartType, setChartType] = useState("candles");
   const [layout, setLayout] = useState("single"); // "single" (default) or "grid" (2x2 split screen)
+  const [scalper, setScalper] = useState(false); // Scalper & Hotkeys mode: always OFF on load
   const [enabled, setEnabled] = useState({ volume: true });
   const [chartTheme, setChartTheme] = useState(() => {
     try { return localStorage.getItem("chartTheme") === "light" ? "light" : "dark"; } catch { return "dark"; }
@@ -305,6 +307,7 @@ function App() {
         period={period} onPeriod={selectPeriod} timeframe={effectiveTimeframe(barInterval, period)} onTimeframe={selectTimeframe}
         chartType={chartType} onChartType={setChartType} enabled={enabled} onToggleIndicator={toggleIndicator}
         chartTheme={chartTheme} onToggleTheme={toggleTheme} layout={layout} onLayout={setLayout}
+        scalper={scalper} onScalper={setScalper}
       />
       <div className="workspace">
         <Watchlist symbols={watchlist} quotes={quotes} refresh={quoteRefresh} active={ticker}
@@ -410,6 +413,7 @@ function App() {
       </div>
       <PaperTradingDrawer api={API} ticker={ticker} price={currentPrice} currency={currency} quotes={quotes} />
       <OptionChain api={API} ticker={ticker} price={currentPrice} currency={currency} />
+      {scalper && <ScalperHud ticker={ticker} price={currentPrice} currency={currency} paused={layout === "grid"} />}
     </div>
   );
 }

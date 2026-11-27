@@ -1,0 +1,77 @@
+/* VELTRIX Scalper & Hotkeys mode — every rule is scoped under .sc. Dark theme: #141414 / #1F1F1F, gold accents. */
+.sc { --sc-bg: #141414; --sc-bg2: #1F1F1F; --sc-line: #2e2e2e; --sc-text: #d1d4dc; --sc-strong: #f1f3f6; --sc-muted: #868993;
+  --sc-gold: #d4af37; --sc-green: #089981; --sc-red: #f23645; font-family: Inter, "Segoe UI", Roboto, system-ui, sans-serif; font-size: 12px; color: var(--sc-text); }
+.sc *, .sc *::before, .sc *::after { box-sizing: border-box; }
+.sc button, .sc input { font: inherit; }
+
+/* ----- Top-bar switch (default OFF) ----- */
+.sc-toggle { position: relative; display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; min-height: 32px; padding: 0 6px; }
+.sc-toggle input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.sc-track { position: relative; width: 28px; height: 16px; flex: none; border-radius: 8px; background: var(--sc-bg2); box-shadow: inset 0 0 0 1px var(--sc-line); transition: background 0.15s; }
+.sc-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 10px; height: 10px; border-radius: 50%; background: var(--sc-muted); transition: transform 0.15s, background 0.15s; }
+.sc-toggle input:checked + .sc-track { background: rgba(212, 175, 55, 0.16); box-shadow: inset 0 0 0 1px var(--sc-gold); }
+.sc-toggle input:checked + .sc-track::after { transform: translateX(12px); background: var(--sc-gold); }
+.sc-toggle input:focus-visible + .sc-track { outline: 2px solid var(--sc-gold); outline-offset: 2px; }
+.sc-toggleLabel { font-weight: 600; font-size: 12px; color: var(--sc-muted); letter-spacing: 0.03em; }
+.sc-toggle input:checked ~ .sc-toggleLabel { color: var(--sc-gold); }
+
+/* ----- Dock: toast stacked above the HUD, bottom-left, never covers the bottom-right launchers ----- */
+.sc-dock { position: fixed; left: 16px; bottom: 16px; z-index: 36; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 8px;
+  max-width: calc(100vw - 32px); pointer-events: none; }
+.sc-hud { position: relative; overflow: hidden; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; max-width: 100%; padding: 6px 10px;
+  background: var(--sc-bg); border: 1px solid var(--sc-line); border-left: 3px solid var(--sc-gold); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); pointer-events: auto; }
+.sc-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; color: var(--sc-gold); }
+.sc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sc-gold); box-shadow: 0 0 0 0 rgba(212, 175, 55, 0.6); animation: sc-pulse 1.8s ease-out infinite; }
+.sc-sym { display: inline-flex; align-items: baseline; gap: 6px; max-width: 220px; min-width: 0; }
+.sc-sym strong { color: var(--sc-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-sym span { color: var(--sc-muted); font-variant-numeric: tabular-nums; }
+
+.sc-qtyBox { display: inline-flex; align-items: center; background: var(--sc-bg2); border: 1px solid var(--sc-line); border-radius: 5px; overflow: hidden; }
+.sc-step { width: 24px; height: 26px; border: 0; background: transparent; color: var(--sc-muted); cursor: pointer; font-size: 14px; line-height: 1; }
+.sc-step:hover { color: var(--sc-gold); background: rgba(212, 175, 55, 0.08); }
+.sc-qty { width: 54px; height: 26px; border: 0; border-left: 1px solid var(--sc-line); border-right: 1px solid var(--sc-line); border-radius: 0; background: var(--sc-bg); color: var(--sc-strong);
+  text-align: center; font-variant-numeric: tabular-nums; padding: 0 4px; }
+.sc-qty:focus { outline: none; box-shadow: inset 0 0 0 1px var(--sc-gold); }
+.sc-qty[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--sc-red); }
+
+.sc-product { display: inline-flex; background: var(--sc-bg2); border: 1px solid var(--sc-line); border-radius: 5px; padding: 2px; gap: 1px; }
+.sc-product button { border: 0; background: transparent; color: var(--sc-muted); border-radius: 3px; padding: 3px 8px; min-height: 22px; cursor: pointer; font-weight: 600; font-size: 11px; }
+.sc-product button:hover { color: var(--sc-strong); }
+.sc-product button[aria-pressed="true"] { background: var(--sc-bg); color: var(--sc-gold); box-shadow: inset 0 -2px 0 var(--sc-gold); }
+.sc-step:focus-visible, .sc-product button:focus-visible { outline: 2px solid var(--sc-gold); outline-offset: 1px; }
+
+.sc-keys { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.sc-key { display: inline-flex; align-items: center; gap: 6px; color: var(--sc-muted); white-space: nowrap; }
+.sc kbd { display: inline-block; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--sc-line); border-bottom-width: 2px; background: var(--sc-bg2); color: var(--sc-strong);
+  font: 600 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.sc-key--buy kbd { color: var(--sc-green); border-color: rgba(8, 153, 129, 0.5); }
+.sc-key--sell kbd { color: var(--sc-red); border-color: rgba(242, 54, 69, 0.5); }
+.sc-key--close kbd { color: var(--sc-gold); border-color: rgba(212, 175, 55, 0.5); }
+.sc-note { color: var(--sc-muted); font-size: 11px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-note--warn { color: #f39c12; }
+
+/* ----- Execution flash (colour wash over the HUD) ----- */
+.sc-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; animation: sc-flash 450ms ease-out; }
+.sc-flash--buy { background: rgba(8, 153, 129, 0.4); }
+.sc-flash--sell { background: rgba(242, 54, 69, 0.4); }
+.sc-flash--close { background: rgba(212, 175, 55, 0.45); }
+.sc-flash--error { background: rgba(243, 156, 18, 0.35); }
+
+/* ----- Status toast ----- */
+.sc-toast { position: relative; overflow: hidden; max-width: min(440px, 100%); padding: 8px 12px; border-radius: 6px; background: var(--sc-bg2); border: 1px solid var(--sc-line);
+  border-left: 3px solid var(--sc-muted); color: var(--sc-strong); font-size: 12px; line-height: 1.45; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5); animation: sc-in 160ms ease-out; overflow-wrap: anywhere; }
+.sc-toast--up { border-left-color: var(--sc-green); }
+.sc-toast--down, .sc-toast--bad { border-left-color: var(--sc-red); }
+.sc-toast--bad { color: #ff9aa2; }
+.sc-toast--info { border-left-color: var(--sc-muted); color: var(--sc-text); }
+.sc-toast--warn { border-left-color: var(--sc-gold); padding-bottom: 11px; }
+.sc-countdown { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--sc-gold); transform-origin: left; animation-name: sc-drain; animation-timing-function: linear; animation-fill-mode: forwards; }
+
+@keyframes sc-pulse { 0% { box-shadow: 0 0 0 0 rgba(212, 175, 55, 0.55); } 70%, 100% { box-shadow: 0 0 0 7px rgba(212, 175, 55, 0); } }
+@keyframes sc-flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes sc-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes sc-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* Narrow windows: lift the dock above the bottom-right launchers and let the HUD use the full width. */
+@media (max-width: 1100px) { .sc-dock { bottom: 64px; } }
+@media (prefers-reduced-motion: reduce) { .sc-dot, .sc-toast, .sc-flash { animation: none; } .sc-flash { display: none; } }
