@@ -1,8 +1,9 @@
 /* VELTRIX Portfolio Analytics — scoped under .pa. Surfaces #141414 / #1F1F1F with the gold accent. */
-.pa-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(0, 0, 0, 0.62); }
+.pa-backdrop { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(0, 0, 0, 0.62);
+  overflow: hidden; overscroll-behavior: contain; touch-action: none; /* scroll fix: the backdrop never scrolls or passes a wheel/touch scroll to the page behind it */ }
 .pa { --pa-bg: #141414; --pa-card: #1F1F1F; --pa-line: #2a2e39; --pa-soft: #262626; --pa-text: #d1d4dc; --pa-strong: #f1f3f6; --pa-muted: #868993;
   --pa-green: #089981; --pa-red: #f23645; --pa-gold: #d4af37;
-  display: flex; flex-direction: column; width: min(920px, 100%); max-height: calc(100svh - 24px); background: var(--pa-bg); color: var(--pa-text);
+  display: flex; flex-direction: column; width: min(920px, 100%); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); touch-action: auto; min-height: 0; background: var(--pa-bg); color: var(--pa-text);
   border: 1px solid var(--pa-line); border-radius: 8px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7); overflow: hidden;
   font-family: Inter, "Segoe UI", Roboto, system-ui, sans-serif; font-size: 13px; font-variant-numeric: tabular-nums; }
 .pa *, .pa *::before, .pa *::after { box-sizing: border-box; }
@@ -16,7 +17,8 @@
 .pa-close:hover { color: var(--pa-gold); border-color: var(--pa-gold); }
 .pa button:focus-visible { outline: 2px solid var(--pa-gold); outline-offset: 2px; }
 
-.pa-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.pa-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: #3a3f4b transparent;
+  padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
 .pa-body > * { flex-shrink: 0; }
 .pa-label { font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pa-muted); }
 
@@ -52,10 +54,11 @@
 .pa-axis--hi { top: 4px; } .pa-axis--lo { bottom: 4px; }
 .pa-curveFoot { display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; color: var(--pa-muted); }
 
-.pa-tableWrap { max-height: min(300px, 38svh); overflow-y: auto; }
-/* The history panel takes the leftover height and scrolls its own rows, so the dashboard itself does not need a scrollbar. */
-.pa-body > .pa-panel--grow { flex: 1 1 auto; min-height: 150px; display: flex; flex-direction: column; }
-.pa-panel--grow .pa-tableWrap { flex: 1 1 auto; min-height: 0; max-height: none; }
+.pa-tableWrap { max-height: 300px; max-height: min(320px, 42vh); max-height: min(320px, 42svh); overflow-y: auto; overflow-x: hidden; overscroll-behavior: auto; }
+/* Scroll fix: the history panel keeps its natural height (it used to shrink to a 150px window inside the scrolling body, a second trapped scrollbar).
+   Its rows scroll inside the capped .pa-tableWrap above; at the ends the scroll continues in .pa-body, which never leaks to the page. */
+.pa-body > .pa-panel--grow { flex: 0 0 auto; min-height: 0; display: flex; flex-direction: column; }
+.pa-panel--grow .pa-tableWrap { flex: 0 1 auto; min-height: 0; }
 .pa-table { width: 100%; border-collapse: collapse; }
 .pa-table th { position: sticky; top: 0; background: var(--pa-card); text-align: left; font-size: 11px; font-weight: 600; color: var(--pa-muted); padding: 5px 6px; border-bottom: 1px solid var(--pa-line); white-space: nowrap; }
 .pa-table td { text-align: left; padding: 6px; border-bottom: 1px solid var(--pa-soft); vertical-align: top; overflow-wrap: anywhere; }

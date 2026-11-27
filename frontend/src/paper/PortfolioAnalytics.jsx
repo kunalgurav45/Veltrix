@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { formatPrice } from "../chart/chartData.js";
 import { computeAnalytics } from "./analyticsLogic.js";
 import "./analytics.css";
+import TradeJournal from "../journal/TradeJournal.jsx";
 
 const inr = (value) => formatPrice(value, "INR");
 const signed = (value) => (value == null ? "--" : `${value >= 0 ? "+" : "-"}${inr(Math.abs(value))}`);
@@ -157,6 +158,7 @@ export default function PortfolioAnalytics({ state, summary, onClose }) {
             )}
             {data.truncated && <p className="pa-note">Only the most recent trades are kept in the wallet log, so older closed trades are not listed. Overall return and Net P&amp;L still include them.</p>}
           </section>
+          <TradeJournal state={state} />
           <p className="pa-note">Win rate counts winning vs losing trades (flat trades excluded). No brokerage, taxes or slippage are modelled. Simulated results; not financial advice.</p>
         </div>
       </section>
