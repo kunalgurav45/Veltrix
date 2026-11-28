@@ -7,6 +7,7 @@ import {
   lineSeriesData, normalizeTimeKey, supertrendSeriesData, volumeSeriesData, vwapSeriesData,
 } from "../chart/chartData.js";
 import { IchimokuCloud } from "../chart/ichimokuCloud.js";
+import { chartPriceDigits } from "../markets/format.js";
 import { INDICATOR_COLORS, THEMES } from "../chart/themes.js";
 import {
   baselineReference, heikinAshiCandles, renkoBricks, renkoIndexFromTime, renkoSeriesData,
@@ -66,6 +67,7 @@ export default function TradingChart({
   );
   const profile = useMemo(() => (chartType === "volumeprofile" ? volumeProfile(candles) : null), [chartType, candles]);
   const baseline = useMemo(() => (chartType === "baseline" ? baselineReference(candles) : null), [chartType, candles]);
+  const digits = useMemo(() => chartPriceDigits(candles), [candles]); // 2 for every asset above 1.00; more only for sub-1.00 crypto
 
   const panelCount = renko ? 0 : (enabled.rsi14 ? 1 : 0) + (enabled.macd ? 1 : 0) + (enabled.stochastic ? 1 : 0)
     + (enabled.stochrsi ? 1 : 0) + (enabled.atr14 ? 1 : 0) + (enabled.adx14 ? 1 : 0) + (enabled.obv ? 1 : 0);
@@ -97,7 +99,7 @@ export default function TradingChart({
         ...(renko ? { tickMarkFormatter: (time) => { const brick = renko.bricks[renkoIndexFromTime(time)]; return brick ? shortTime(brick.time) : ""; } } : {}),
       },
       localization: {
-        priceFormatter: (price) => formatNumber(price, currency),
+        priceFormatter: (price) => formatNumber(price, currency, digits),
         timeFormatter: renko ? (time) => { const brick = renko.bricks[renkoIndexFromTime(time)]; return brick ? formatChartTime(brick.time) : ""; } : formatChartTime,
       },
     });
@@ -138,6 +140,8 @@ export default function TradingChart({
       });
       main.setData(candleSeriesData(candles));
     }
+
+    if (digits > 2) main.applyOptions({ priceFormat: { type: "price", precision: digits, minMove: 10 ** -digits } });
 
     // Renko bricks have no per-bar time, so volume, overlays, forecast and indicator panes are skipped.
     if (!renko) {
@@ -269,7 +273,7 @@ export default function TradingChart({
       try { savedRange.current = { key: rangeKey, range: chart.timeScale().getVisibleLogicalRange() }; } catch { /* chart already gone */ }
       chart.remove();
     };
-  }, [candles, indicators, chartType, enabled, themeName, currency, intraday, forecast, datasetKey, haCandles, renko, baseline, profile]);
+  }, [candles, indicators, chartType, enabled, themeName, currency, intraday, forecast, datasetKey, haCandles, renko, baseline, profile, digits]);
 
   const renkoHover = renko && typeof hoverTime === "number" ? renko.bricks[renkoIndexFromTime(hoverTime)] : null;
   const hovered = !renko && hoverTime !== null && indexByTime.has(hoverTime) ? indexByTime.get(hoverTime) : null;
@@ -278,7 +282,7 @@ export default function TradingChart({
   const legendSource = haCandles || candles; // Heikin-Ashi shows its own smoothed OHLC; volume is the real one
   let legend = renko ? (renko.proType ? proSlotLegend(renko, renkoHover, candles, currency) : renkoLegend(renko, renkoHover, candles, currency)) : buildLegend({
     candle: legendSource[activeIndex], previousClose: activeIndex > 0 ? legendSource[activeIndex - 1].close : null,
-    indicators, index: activeIndex, enabled, currency,
+    indicators, index: activeIndex, enabled, currency, digits,
   });
   if (legend && haCandles) legend = { ...legend, title: `Heikin-Ashi ${legend.title}` };
   if (legend && !renko && isProChartType(chartType)) legend = proLegend(chartType, legend, { candle: candles[activeIndex], profile, currency });

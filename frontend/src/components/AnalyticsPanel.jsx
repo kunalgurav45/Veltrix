@@ -1,4 +1,5 @@
 import { formatPrice, formatVolume } from "../chart/chartData.js";
+import { priceDigits } from "../markets/format.js";
 import { FORECAST_THRESHOLD, forecastSignal, formatPercent, signalAgreement } from "../chart/signals.js";
 
 const toneClass = (tone) => (tone === "bullish" ? "up" : tone === "bearish" ? "down" : "flat");
@@ -23,7 +24,7 @@ export default function AnalyticsPanel({
     );
   }
 
-  const money = (value) => formatPrice(value == null ? null : Number(value), currency);
+  const money = (value) => formatPrice(value == null ? null : Number(value), currency, priceDigits(forecastData?.current_price));
   const change = forecastData?.predicted_change_percent;
   const verdict = forecastSignal(change);
   const target = forecastData?.predictions?.at(-1);

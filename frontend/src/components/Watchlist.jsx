@@ -2,8 +2,7 @@ import { useState } from "react";
 import { formatPrice } from "../chart/chartData.js";
 import { formatPercent } from "../chart/signals.js";
 import SymbolLogo from "../logos/SymbolLogo.jsx";
-
-const exchangeOf = (symbol) => (symbol.endsWith(".NS") ? "NSE" : symbol.endsWith(".BO") ? "BSE" : symbol.startsWith("^") ? "INDEX" : "US");
+import { exchangeLabel as exchangeOf, priceDigits, resolveCurrency } from "../markets/index.js";
 
 /**
  * Left sidebar. Prices are the latest daily close and its change versus the
@@ -38,7 +37,7 @@ export default function Watchlist({ symbols, quotes, refresh, active, onSelect, 
                 <SymbolLogo symbol={symbol} size="sm" />
                 <span className="wlSymbol"><strong>{symbol}</strong><small>{exchangeOf(symbol)}</small></span>
                 <span className="wlQuote" aria-busy={loading && !quote?.price}>
-                  <span className="wlPrice">{failed ? "—" : quote?.price != null ? formatPrice(quote.price, quote.currency) : "…"}</span>
+                  <span className="wlPrice">{failed ? "—" : quote?.price != null ? formatPrice(quote.price, resolveCurrency(symbol, quote.currency), priceDigits(quote.price)) : "…"}</span>
                   <span className={`badge badge--${tone}`}>{failed ? "n/a" : percent != null ? formatPercent(percent) : "…"}</span>
                 </span>
               </button>

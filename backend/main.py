@@ -23,6 +23,7 @@ from chart_data import (
     resolve_intraday_spec,
 )
 from instruments import load_instruments, search_instruments
+from market_assets import has_fixed_currency, infer_currency, round_price, search_assets
 from options_data import NoOptionChain, build_chain_payload, frame_rows
 
 
@@ -95,12 +96,20 @@ def search_stock_symbols(
     q: str = Query(default="", max_length=80),
     limit: int = Query(default=10, ge=1, le=50),
     exchange: str | None = Query(default=None, max_length=8),
+    category: Literal["all", "india", "global", "crypto", "commodities"] | None = Query(default=None),
 ):
-    """Search known instruments by ticker or company name; does not call Yahoo."""
+    """Search known instruments by ticker or company name; does not call Yahoo.
+
+    `category` is optional: without it the original India/US catalogue search runs unchanged. With it,
+    crypto, commodities and global equities are included and an empty query lists featured assets.
+    """
     if exchange and exchange.upper() not in {"NSE", "BSE", "US"}:
         raise HTTPException(status_code=400, detail="Unsupported exchange filter")
     try:
-        results = search_instruments(q, limit=limit, exchange=exchange)
+        if category:
+            results = search_assets(q, limit=limit, exchange=exchange, category=category)
+        else:
+            results = search_instruments(q, limit=limit, exchange=exchange)
     except ValueError as error:
         raise HTTPException(status_code=400, detail="Market data provider request failed")
     return {"query": q, "count": len(results), "results": results}
@@ -136,10 +145,12 @@ def clean_history(data):
 def stock_currency(stock, ticker):
     if ticker.endswith((".NS", ".BO")):
         return "INR"
+    if has_fixed_currency(ticker):  # crypto pairs and futures: the ticker fixes the currency, no extra provider call
+        return infer_currency(ticker)
     try:
-        return stock.get_history_metadata().get("currency") or None
+        return stock.get_history_metadata().get("currency") or infer_currency(ticker)
     except Exception:
-        return None
+        return infer_currency(ticker)
 
 
 @app.get("/stock/{ticker}")
@@ -171,10 +182,10 @@ def get_stock(
         for _, row in data.iterrows():
             history.append({
                 "date": row["Date"].strftime("%Y-%m-%d"),
-                "open": round(float(row["Open"]), 2),
-                "high": round(float(row["High"]), 2),
-                "low": round(float(row["Low"]), 2),
-                "close": round(float(row["Close"]), 2),
+                "open": round_price(row["Open"]),
+                "high": round_price(row["High"]),
+                "low": round_price(row["Low"]),
+                "close": round_price(row["Close"]),
                 "volume": int(row["Volume"]),
             })
 
@@ -285,10 +296,10 @@ def realtime_stock(ticker: str):
 
         return {
             "ticker": ticker,
-            "price": round(float(latest["Close"]), 2),
-            "open": round(float(latest["Open"]), 2),
-            "high": round(float(latest["High"]), 2),
-            "low": round(float(latest["Low"]), 2),
+            "price": round_price(latest["Close"]),
+            "open": round_price(latest["Open"]),
+            "high": round_price(latest["High"]),
+            "low": round_price(latest["Low"]),
             "volume": int(latest["Volume"]),
             "time": timestamp.isoformat()
         }
@@ -459,10 +470,7 @@ def predict_stock(ticker: str, days: Annotated[int, Query(ge=1, le=30)] = 7):
                 "date": future_date.strftime(
                     "%Y-%m-%d"
                 ),
-                "predicted": round(
-                    predicted_price,
-                    2
-                )
+                "predicted": round_price(predicted_price)
             })
 
             # Add prediction so future prediction
@@ -494,10 +502,7 @@ def predict_stock(ticker: str, days: Annotated[int, Query(ge=1, le=30)] = 7):
 
         return {
             "ticker": ticker,
-            "current_price": round(
-                current_price,
-                2
-            ),
+            "current_price": round_price(current_price),
             "days": days,
             "predicted_change_percent": round(
                 predicted_change,

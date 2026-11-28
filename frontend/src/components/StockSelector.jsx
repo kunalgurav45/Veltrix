@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import MarketPills from "../markets/MarketPills.jsx";
 
 const EXCHANGE_FOR_MARKET = { ".NS": "NSE", ".BO": "BSE" };
 
@@ -7,11 +8,12 @@ const EXCHANGE_FOR_MARKET = { ".NS": "NSE", ".BO": "BSE" };
  * Free typing still works: any valid Yahoo symbol can be submitted even if it
  * is not in the catalogue.
  */
-export default function StockSelector({ api, value, onChange, onPick, market, placeholder }) {
+export default function StockSelector({ api, value, onChange, onPick, market, placeholder, categories = false }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const [status, setStatus] = useState("idle");
   const [active, setActive] = useState(-1);
+  const [category, setCategory] = useState("all"); // only used when `categories` pills are enabled
   const listId = useId();
   const exchange = EXCHANGE_FOR_MARKET[market] || "";
 
@@ -22,7 +24,8 @@ export default function StockSelector({ api, value, onChange, onPick, market, pl
       setStatus("loading");
       try {
         const params = new URLSearchParams({ q: value.trim(), limit: "8" });
-        if (exchange) params.set("exchange", exchange);
+        if (exchange && (!categories || category === "all")) params.set("exchange", exchange);
+        if (categories) params.set("category", category);
         const response = await fetch(`${api}/search?${params}`, { signal: controller.signal });
         if (!response.ok) throw new Error("Search unavailable");
         const data = await response.json();
@@ -37,7 +40,7 @@ export default function StockSelector({ api, value, onChange, onPick, market, pl
       }
     }, 200);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [open, value, exchange, api]);
+  }, [open, value, exchange, api, categories, category]);
 
   function pick(item) {
     setOpen(false);
@@ -66,7 +69,7 @@ export default function StockSelector({ api, value, onChange, onPick, market, pl
     : status === "ready" && !items.length ? "No catalogue match. Press Search to try this symbol with the data provider." : "";
 
   return (
-    <div className="selector" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
+    <div className={categories ? "selector selector--markets" : "selector"} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
       <input
         aria-label="Stock ticker" role="combobox" aria-expanded={showList} aria-controls={listId} aria-autocomplete="list"
         aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
@@ -75,6 +78,7 @@ export default function StockSelector({ api, value, onChange, onPick, market, pl
         onChange={(event) => { onChange(event.target.value); setOpen(true); }}
         onKeyDown={onKeyDown}
       />
+      {categories && open && <MarketPills value={category} onChange={setCategory} />}
       <ul id={listId} role="listbox" aria-label="Matching instruments" className="suggestions" hidden={!showList}>
         {items.map((item, index) => (
           <li key={item.symbol} id={`${listId}-${index}`} role="option" aria-selected={index === active}

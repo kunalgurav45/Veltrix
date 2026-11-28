@@ -26,3 +26,8 @@
 .wlSelect .vxLogo { margin-right: 2px; }
 .wlSelect .wlSymbol { flex: 1 1 auto; }
 .wlSelect > .vxLogo + .wlSymbol { margin-right: auto; }
+
+/* Four-character marks (GOLD, DOGE, 7203) need one more step down so they stay inside the badge at every size. */
+.vxLogo--sm .vxLogoMark--xwide { font-size: 7px; }
+.vxLogo--md .vxLogoMark--xwide { font-size: 9px; }
+.vxLogo--lg .vxLogoMark--xwide { font-size: 11px; }

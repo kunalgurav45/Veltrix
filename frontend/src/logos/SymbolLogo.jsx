@@ -14,7 +14,7 @@ export default function SymbolLogo({ symbol, size = "md" }) {
 
   return (
     <span className={`vxLogo vxLogo--${size}`} aria-hidden="true" data-logo={showImage ? "image" : "badge"}>
-      <span className={`vxLogoMark${mark.length > 1 ? " vxLogoMark--wide" : ""}`}>{mark}</span>
+      <span className={`vxLogoMark${mark.length > 3 ? " vxLogoMark--wide vxLogoMark--xwide" : mark.length > 1 ? " vxLogoMark--wide" : ""}`}>{mark}</span>
       {showImage && (
         <img className="vxLogoImg" src={url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer"
           draggable="false"

@@ -1,4 +1,5 @@
 // Pure helpers for company logos / symbol badges. No DOM, no network.
+import { assetMark } from "../markets/assetMarks.js";
 // Logos are only requested for symbols with a known company domain; everything
 // else (indices, unknown tickers) renders the monogram badge directly.
 
@@ -66,6 +67,8 @@ export function monogram(symbol) {
   const key = normalizeSymbol(symbol);
   if (!key) return "?";
   if (INDEX_MARKS[key]) return INDEX_MARKS[key];
+  const mark = assetMark(key); // crypto pairs, futures, commodity funds, numeric exchange codes
+  if (mark) return mark;
   const base = baseTicker(key);
   const letters = base.replace(/[^A-Z0-9]/g, "");
   if (key.startsWith("^")) return letters.slice(0, 3) || "IX";

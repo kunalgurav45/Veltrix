@@ -1,5 +1,6 @@
 // Pure helpers that turn API data into chart-ready series. No React, no DOM,
 // no network: everything here is unit-tested with `node --test`.
+import { formatMoney } from "../markets/format.js";
 import { MIN_BARS, adx, atr, bollinger, ema, ichimoku, macd, obv, rsi, sma, stochRsi, stochastic, supertrend, vwap } from "./indicators.js";
 import { cloudPoints } from "./ichimokuCloud.js";
 
@@ -279,11 +280,10 @@ export function formatChartTime(time) {
 
 const locale = (currency) => (currency === "INR" ? "en-IN" : "en-US");
 
-export function formatPrice(value, currency) {
+// `digits` is optional: callers that know the asset (crypto under 1.00) pass priceDigits(); the default stays 2.
+export function formatPrice(value, currency, digits = 2) {
   if (!isNum(value)) return "--";
-  return new Intl.NumberFormat(locale(currency), {
-    ...(currency ? { style: "currency", currency } : {}), minimumFractionDigits: 2, maximumFractionDigits: 2,
-  }).format(value);
+  return formatMoney(value, currency, digits);
 }
 
 export function formatNumber(value, currency, digits = 2) {
@@ -299,7 +299,7 @@ export function formatVolume(value, currency) {
 const text = (value, currency, digits = 2) => (isNum(value) ? formatNumber(value, currency, digits) : "--");
 
 /** Everything the hover legend shows for one candle. */
-export function buildLegend({ candle, previousClose = null, indicators, index, enabled, currency }) {
+export function buildLegend({ candle, previousClose = null, indicators, index, enabled, currency, digits = 2 }) {
   if (!candle) return null;
   const change = isNum(previousClose) && previousClose > 0 ? ((candle.close - previousClose) / previousClose) * 100 : null;
   const studies = [];
@@ -354,8 +354,8 @@ export function buildLegend({ candle, previousClose = null, indicators, index, e
   return {
     title: formatChartTime(candle.time),
     ohlc: [
-      { label: "O", value: formatPrice(candle.open, currency) }, { label: "H", value: formatPrice(candle.high, currency) },
-      { label: "L", value: formatPrice(candle.low, currency) }, { label: "C", value: formatPrice(candle.close, currency) },
+      { label: "O", value: formatPrice(candle.open, currency, digits) }, { label: "H", value: formatPrice(candle.high, currency, digits) },
+      { label: "L", value: formatPrice(candle.low, currency, digits) }, { label: "C", value: formatPrice(candle.close, currency, digits) },
     ],
     volume: formatVolume(candle.volume, currency),
     change: change === null ? null : { text: `${change >= 0 ? "+" : ""}${change.toFixed(2)}%`, tone: change >= 0 ? "up" : "down" },

@@ -17,6 +17,7 @@ import {
 import { effectiveTimeframe, intervalForPeriod, intervalQuery, periodForTimeframe } from "./chart/timeframes.js";
 import { formatPercent, marketStats, parseWatchlist, quoteFromHistory, technicalSignals } from "./chart/signals.js";
 import { proChartInfo } from "./procharts/proChartLogic.js";
+import { appendsMarketSuffix, priceDigits, resolveCurrency } from "./markets/index.js";
 import "./App.css";
 
 const API = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
@@ -84,7 +85,9 @@ function App() {
   const forecastError = forecastReady ? forecastResult.error : "";
   const intradayError = intradayReady ? intradayResult.error : "";
   const currentPrice = quote?.request === request ? quote?.price : historyData?.latest_price;
-  const currency = historyData?.currency || intradayData?.currency;
+  const apiCurrency = historyData?.currency || intradayData?.currency;
+  // Ticker-derived fallback (USD for crypto / futures / US, INR for .NS / .BO) once data has loaded; "waiting" until then.
+  const currency = historyData || intradayData ? resolveCurrency(ticker, apiCurrency) : apiCurrency;
 
   // Associate results with the submitted ticker/settings so stale results stay hidden.
   useEffect(() => {
@@ -178,7 +181,7 @@ function App() {
   function submitSymbol(raw, { exact = false } = {}) {
     let symbol = raw.trim().toUpperCase();
     if (!symbol) return;
-    if (!exact && market && !symbol.includes(".") && !symbol.startsWith("^")) symbol += market;
+    if (!exact && market && !symbol.includes(".") && !symbol.startsWith("^") && appendsMarketSuffix(symbol)) symbol += market;
     setRequest({ ticker: symbol });
     setStartDate("");
     setEndDate("");
@@ -235,7 +238,8 @@ function App() {
     setTablePage(0);
   }
 
-  const money = (value) => formatPrice(value == null ? null : Number(value), currency);
+  const digits = priceDigits(currentPrice);
+  const money = (value) => formatPrice(value == null ? null : Number(value), currency, digits);
 
   // Daily candles and their indicators are computed once over the FULL history, then
   // sliced, so a short range such as 1M still shows correctly warmed-up SMA 50 / MACD.

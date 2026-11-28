@@ -10,6 +10,8 @@ import re
 
 import pandas as pd
 
+from market_assets import round_price
+
 DATA_SOURCE = "Yahoo Finance via yfinance (unofficial)"
 INTRADAY_NOTICE = (
     "Intraday bars come from Yahoo Finance and may be delayed, incomplete or "
@@ -100,10 +102,10 @@ def build_intraday_payload(frame: pd.DataFrame, range_key: str, interval: str | 
     candles = [
         {
             "time": int(seconds[i]),
-            "open": round(float(row.Open), 2),
-            "high": round(float(row.High), 2),
-            "low": round(float(row.Low), 2),
-            "close": round(float(row.Close), 2),
+            "open": round_price(row.Open),
+            "high": round_price(row.High),
+            "low": round_price(row.Low),
+            "close": round_price(row.Close),
             "volume": int(row.Volume),
         }
         for i, row in enumerate(data.itertuples(index=False))

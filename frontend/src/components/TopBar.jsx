@@ -29,7 +29,7 @@ export default function TopBar({
             <option value=".NS">India · NSE</option>
             <option value=".BO">India · BSE</option>
           </select>
-          <StockSelector api={api} market={market} value={tickerInput} onChange={onTickerInput} onPick={onPick}
+          <StockSelector api={api} market={market} categories value={tickerInput} onChange={onTickerInput} onPick={onPick}
             placeholder={market ? "Search RELIANCE, TCS, Infosys..." : "Search AAPL, Reliance, RELIANCE.NS..."} />
           <button type="submit" className="btn btn--gold">Search</button>
         </form>
