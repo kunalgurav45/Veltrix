@@ -8,6 +8,7 @@ import SplashScreen from "./components/SplashScreen.jsx";
 import TopBar from "./components/TopBar.jsx";
 import TradingChart from "./components/TradingChart.jsx";
 import VeltrixLogo from "./components/VeltrixLogo.jsx";
+import SymbolLogo from "./logos/SymbolLogo.jsx";
 import Watchlist from "./components/Watchlist.jsx";
 import {
   RANGES, computeIndicators, forecastLineData, formatPrice, indicatorNotes, intradayViewStart,
@@ -324,6 +325,7 @@ function App() {
             <>
               <section className="symbolBar" aria-label="Stock summary">
                 <div className="symbolMain">
+                  <SymbolLogo symbol={ticker} size="lg" />
                   <h2 className="symbolName">{ticker}</h2>
                   <span className="symbolPrice" aria-label="Latest available price">{money(currentPrice)}</span>
                   {stats && <span className={`badge badge--${changeTone}`} title="Change of the latest daily bar versus the previous one">{formatPercent(stats.changePercent)}</span>}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { formatPrice } from "../chart/chartData.js";
 import { formatPercent } from "../chart/signals.js";
+import SymbolLogo from "../logos/SymbolLogo.jsx";
 
 const exchangeOf = (symbol) => (symbol.endsWith(".NS") ? "NSE" : symbol.endsWith(".BO") ? "BSE" : symbol.startsWith("^") ? "INDEX" : "US");
 
@@ -34,6 +35,7 @@ export default function Watchlist({ symbols, quotes, refresh, active, onSelect, 
             <li key={symbol} className={`wlRow${symbol === active ? " wlRow--active" : ""}`}>
               <button type="button" className="wlSelect" onClick={() => onSelect(symbol)}
                 aria-current={symbol === active ? "true" : undefined} title={failed ? quote.error : `Open ${symbol}`}>
+                <SymbolLogo symbol={symbol} size="sm" />
                 <span className="wlSymbol"><strong>{symbol}</strong><small>{exchangeOf(symbol)}</small></span>
                 <span className="wlQuote" aria-busy={loading && !quote?.price}>
                   <span className="wlPrice">{failed ? "—" : quote?.price != null ? formatPrice(quote.price, quote.currency) : "…"}</span>
