@@ -21,6 +21,13 @@ const assert = require('node:assert/strict');
     }));
     await page.route('http://127.0.0.1:8001/**', async (route) => {
       const url = new URL(route.request().url());
+      // The terminal now sits behind the Veltrix Auth Gate: pretend a verified session already exists.
+      if (url.pathname === '/auth/session') {
+        return route.fulfill({
+          json: { authenticated: true, user: { id: 1, name: 'Smoke Tester', email: 'smoke@example.com' } },
+          headers: { 'access-control-allow-origin': route.request().headers().origin || '*', 'access-control-allow-credentials': 'true' },
+        });
+      }
       requests.push(url);
       if (url.pathname === '/search') {
         const q = (url.searchParams.get('q') || '').toLowerCase();

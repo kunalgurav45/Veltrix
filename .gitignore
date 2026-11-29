@@ -33,3 +33,6 @@ test-results/
 .DS_Store
 Thumbs.db
 *.log
+
+# --- Veltrix auth database (local accounts; never commit) ---
+backend/data/auth.db*

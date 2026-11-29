@@ -25,6 +25,7 @@ from chart_data import (
 from instruments import load_instruments, search_instruments
 from market_assets import has_fixed_currency, infer_currency, round_price, search_assets
 from options_data import NoOptionChain, build_chain_payload, frame_rows
+from auth_routes import router as auth_router
 
 
 app = FastAPI(title="Stock Prediction API")
@@ -65,6 +66,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Veltrix accounts: sign-up / login / OTP / sessions live in auth_routes.py (isolated module).
+app.include_router(auth_router)
 
 
 @app.get("/")

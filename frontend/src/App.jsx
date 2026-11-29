@@ -5,6 +5,7 @@ import OptionChain from "./options/OptionChain.jsx";
 import GridLayout from "./grid/GridLayout.jsx";
 import ScalperHud from "./scalper/ScalperHud.jsx";
 import SplashScreen from "./components/SplashScreen.jsx";
+import { AuthGate } from "./auth/index.js";
 import TopBar from "./components/TopBar.jsx";
 import TradingChart from "./components/TradingChart.jsx";
 import VeltrixLogo from "./components/VeltrixLogo.jsx";
@@ -304,6 +305,7 @@ function App() {
   const changeTone = stats?.change == null ? "flat" : stats.change >= 0 ? "up" : "down";
 
   return (
+    <AuthGate splash={splash}>
     <div className="terminal">
       {splash && <SplashScreen onDone={hideSplash} />}
       <TopBar
@@ -421,6 +423,7 @@ function App() {
       <OptionChain api={API} ticker={ticker} price={currentPrice} currency={currency} />
       {scalper && <ScalperHud ticker={ticker} price={currentPrice} currency={currency} paused={layout === "grid"} />}
     </div>
+    </AuthGate>
   );
 }
 

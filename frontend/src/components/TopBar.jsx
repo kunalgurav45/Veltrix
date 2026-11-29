@@ -1,6 +1,7 @@
 import StockSelector from "./StockSelector.jsx";
 import ScalperToggle from "../scalper/ScalperToggle.jsx";
 import VeltrixLogo from "./VeltrixLogo.jsx";
+import { AccountMenu } from "../auth/index.js";
 import { INDICATORS } from "../chart/chartData.js";
 import { TIMEFRAMES } from "../chart/timeframes.js";
 import { ADVANCED_CHART_TYPES } from "../chart/advancedCharts.js";
@@ -43,6 +44,7 @@ export default function TopBar({
           </div>
         )}
         {onScalper && <ScalperToggle on={scalper} onChange={onScalper} />}
+        <AccountMenu />
       </div>
       <div className="topbarRow topbarRow--tools">
         <div className="segmented periods" role="group" aria-label="Chart range">

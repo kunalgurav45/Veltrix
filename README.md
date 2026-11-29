@@ -174,3 +174,28 @@ node tests/browser-smoke.cjs
   accuracy metrics or confidence interval yet.
 - A short-lived, process-local TTL cache reduces repeated Yahoo requests; cache entries are lost on restart and multiple workers do not share them.
 - Yahoo Finance's terms restrict commercial or redistributed use.
+
+
+## Accounts, OTP and sessions (Auth & Onboarding)
+
+Entry sequence: splash animation -> Auth Gate (if there is no verified session) -> terminal.
+
+- Frontend: `frontend/src/auth/` (all screens, styles and API helpers). Touchpoints in existing files: `App.jsx` (wraps the terminal in `<AuthGate splash={splash}>`) and `TopBar.jsx` (`<AccountMenu />`).
+- Backend: `backend/auth_service.py` (stdlib-only core, SQLite `backend/data/auth.db`), `backend/auth_routes.py` (FastAPI router, mounted by 2 lines in `main.py`).
+- One account per email: e-mail is lower-cased and UNIQUE in the database; sign-up answers 409 `email_exists`, sign-in to that account works as normal.
+- Passwords: scrypt + random salt. Sessions: random token in an HttpOnly `veltrix_session` cookie (7 days), only its SHA-256 is stored; logout and password reset revoke sessions server-side.
+- OTPs (mobile at sign-up, e-mail at sign-up and password reset): 6 digits, stored only as an HMAC, 10 min (e-mail) / 5 min (SMS), single use, 5 wrong tries, 30 s resend cooldown, 5 sends per hour per destination.
+
+Delivery (configure with environment variables before starting uvicorn):
+
+| Purpose | Variables |
+| --- | --- |
+| E-mail (SMTP) | `VELTRIX_SMTP_HOST`, `VELTRIX_SMTP_PORT` (587), `VELTRIX_SMTP_USER`, `VELTRIX_SMTP_PASSWORD`, `VELTRIX_SMTP_FROM`, `VELTRIX_SMTP_SECURITY` (`starttls` / `ssl` / `none`) |
+| SMS (Twilio) | `VELTRIX_TWILIO_SID`, `VELTRIX_TWILIO_TOKEN`, `VELTRIX_TWILIO_FROM` |
+| Cookies | `VELTRIX_AUTH_COOKIE_SECURE=1` (HTTPS), `VELTRIX_AUTH_COOKIE_SAMESITE` (`lax` default) |
+| Other | `VELTRIX_AUTH_DB` (database path), `VELTRIX_AUTH_SECRET` (OTP HMAC key; random and stored in the DB if unset) |
+| Local dev only | `VELTRIX_AUTH_EXPOSE_OTP=1` also returns the OTP in API responses |
+
+Without SMTP / Twilio settings the API prints each code in the server console (clearly labelled DEV) and the UI says so. That is for local development; real users need real delivery configured.
+
+Tests: `cd backend && python -m unittest test_auth_service test_auth_api` and `cd frontend && npm test`.
