@@ -26,6 +26,26 @@ export function ResendRow({ seconds, busy, onResend }) {
   );
 }
 
+// Vite replaces import.meta.env.PROD at build time; the helper never ships enabled in a production build.
+const PRODUCTION_BUILD = Boolean(import.meta.env?.PROD);
+
+/** Small developer-only helper under the OTP boxes: where the code went and, in dev mode, a one-tap fill. */
+export function DevOtpHint({ help, onUse }) {
+  if (PRODUCTION_BUILD || !help) return null;
+  return (
+    <div className="vxAuth__dev" role="note" data-testid="dev-otp-hint">
+      <span className="vxAuth__devTag">DEV</span>
+      <p className="vxAuth__devText">{help.text}</p>
+      {help.code && (
+        <div className="vxAuth__devCode">
+          <code aria-label="Development one-time code">{help.code}</code>
+          <button type="button" className="vxAuth__link" onClick={() => onUse(help.code)}>Fill code</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function AuthField({
   label, error, hint, revealable = false, type = "text", id, className = "", children, ...input
 }) {

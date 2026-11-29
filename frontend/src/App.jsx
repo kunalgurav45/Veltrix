@@ -34,7 +34,7 @@ async function fetchData(path, signal) {
   return data;
 }
 
-function App() {
+function Terminal() {
   const [tickerInput, setTickerInput] = useState("");
   const [market, setMarket] = useState("");
   const [request, setRequest] = useState(null);
@@ -66,13 +66,6 @@ function App() {
   });
   const [quotes, setQuotes] = useState({});
   const [quoteRefresh, setQuoteRefresh] = useState(0);
-  const [splash, setSplash] = useState(() => {
-    try { return sessionStorage.getItem(SPLASH_KEY) !== "1"; } catch { return true; }
-  });
-  const hideSplash = useCallback(() => {
-    setSplash(false);
-    try { sessionStorage.setItem(SPLASH_KEY, "1"); } catch { /* storage unavailable */ }
-  }, []);
   const ticker = request?.ticker || "";
   const isIntraday = RANGES.find((range) => range.key === period)?.kind === "intraday";
   const historyReady = Boolean(request && historyResult?.request === request);
@@ -305,9 +298,7 @@ function App() {
   const changeTone = stats?.change == null ? "flat" : stats.change >= 0 ? "up" : "down";
 
   return (
-    <AuthGate splash={splash}>
     <div className="terminal">
-      {splash && <SplashScreen onDone={hideSplash} />}
       <TopBar
         api={API} market={market} onMarket={setMarket} tickerInput={tickerInput} onTickerInput={setTickerInput}
         onSubmit={searchStock} onPick={pickInstrument}
@@ -423,6 +414,25 @@ function App() {
       <OptionChain api={API} ticker={ticker} price={currentPrice} currency={currency} />
       {scalper && <ScalperHud ticker={ticker} price={currentPrice} currency={currency} paused={layout === "grid"} />}
     </div>
+  );
+}
+
+/**
+ * Splash -> Auth Gate -> Terminal.
+ * The terminal (all of its state, effects and DOM) lives in <Terminal /> and is only mounted once
+ * AuthGate has a verified session, so signed-out visitors can never see a flash of the dashboard.
+ */
+function App() {
+  const [splash, setSplash] = useState(() => {
+    try { return sessionStorage.getItem(SPLASH_KEY) !== "1"; } catch { return true; }
+  });
+  const hideSplash = useCallback(() => {
+    setSplash(false);
+    try { sessionStorage.setItem(SPLASH_KEY, "1"); } catch { /* storage unavailable */ }
+  }, []);
+  return (
+    <AuthGate splash={splash} splashNode={<SplashScreen onDone={hideSplash} />}>
+      <Terminal />
     </AuthGate>
   );
 }

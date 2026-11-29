@@ -1,24 +1,18 @@
 import { useState } from "react";
 import AuthShell from "./AuthShell.jsx";
 import OtpInput from "./OtpInput.jsx";
-import { AuthButton, AuthNotice, ResendRow } from "./AuthUi.jsx";
-import { SCREENS, authErrorMessage, maskEmail, validateOtp } from "./authLogic.js";
+import { AuthButton, AuthNotice, DevOtpHint, ResendRow } from "./AuthUi.jsx";
+import { SCREENS, authErrorMessage, devHelp, maskEmail, validateOtp } from "./authLogic.js";
 import { useAuth } from "./authContext.js";
 import useCountdown from "./useCountdown.js";
-
-function devHint(result) {
-  const parts = [];
-  if (result?.delivery === "console") parts.push("Developer mode: no email provider is configured, so the code was printed in the API server console.");
-  if (result?.dev_otp) parts.push(`Dev code: ${result.dev_otp}`);
-  return parts.join(" ");
-}
 
 /** Step 3b: 6-digit e-mail OTP; success creates the account, starts the session and opens the terminal. */
 export default function EmailOtpStep({ go, signup }) {
   const { api, signedIn } = useAuth();
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
-  const [info, setInfo] = useState(devHint(signup.startResult));
+  const [info, setInfo] = useState("");
+  const [dev, setDev] = useState(() => devHelp(signup.startResult, "email"));
   const [busy, setBusy] = useState(false);
   const countdown = useCountdown(signup.startResult?.resend_in ?? 30);
 
@@ -48,7 +42,7 @@ export default function EmailOtpStep({ go, signup }) {
     setBusy(true); setError("");
     try {
       const result = await api.resendSignupOtp(signup.email);
-      setOtp(""); setInfo(devHint(result) || "A new code is on its way."); countdown.restart(result.resend_in ?? 30);
+      setOtp(""); setDev(devHelp(result, "email")); setInfo("A new code is on its way."); countdown.restart(result.resend_in ?? 30);
     } catch (failure) {
       if (failure.code === "cooldown") countdown.restart(failure.retryAfter || 30);
       if (failure.code === "no_pending_signup") { go(SCREENS.DETAILS, { notice: failure.message }); return; }
@@ -65,6 +59,7 @@ export default function EmailOtpStep({ go, signup }) {
         <AuthNotice tone="info">{info}</AuthNotice>
         <AuthNotice tone="error">{error}</AuthNotice>
         <OtpInput value={otp} onChange={(value) => { setOtp(value); setError(""); }} invalid={Boolean(error)} autoFocus label="Email verification code" />
+        <DevOtpHint help={dev} onUse={(code) => { setOtp(code); setError(""); }} />
         <AuthButton type="submit" busy={busy}>Verify &amp; create account</AuthButton>
         <ResendRow seconds={countdown.seconds} busy={busy} onResend={resend} />
       </form>

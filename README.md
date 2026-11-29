@@ -180,22 +180,48 @@ node tests/browser-smoke.cjs
 
 Entry sequence: splash animation -> Auth Gate (if there is no verified session) -> terminal.
 
-- Frontend: `frontend/src/auth/` (all screens, styles and API helpers). Touchpoints in existing files: `App.jsx` (wraps the terminal in `<AuthGate splash={splash}>`) and `TopBar.jsx` (`<AccountMenu />`).
-- Backend: `backend/auth_service.py` (stdlib-only core, SQLite `backend/data/auth.db`), `backend/auth_routes.py` (FastAPI router, mounted by 2 lines in `main.py`).
-- One account per email: e-mail is lower-cased and UNIQUE in the database; sign-up answers 409 `email_exists`, sign-in to that account works as normal.
+- The terminal is a separate component (`Terminal` in `App.jsx`) that `AuthGate` mounts **only** for a verified session, so a signed-out visitor never gets a flash of the dashboard (no terminal DOM, no market requests). While the splash plays, the gate already sits beneath it (inert), so the splash fades straight into a solid dark card.
+- Frontend: `frontend/src/auth/` (all screens, styles and API helpers). Touchpoints in existing files: `App.jsx` (`App` = splash + `<AuthGate>`, the terminal moved into `Terminal`) and `TopBar.jsx` (`<AccountMenu />`).
+- Backend: `backend/auth_service.py` (business rules, standard library only), `backend/auth_store.py` (storage interface + SQLite and in-memory implementations), `backend/auth_routes.py` (FastAPI router, mounted by 2 lines in `main.py`).
+- One account per email: e-mail is lower-cased and UNIQUE in the store; sign-up answers 409 `email_exists`, sign-in to that account works as normal (repeat logins are always allowed).
 - Passwords: scrypt + random salt. Sessions: random token in an HttpOnly `veltrix_session` cookie (7 days), only its SHA-256 is stored; logout and password reset revoke sessions server-side.
 - OTPs (mobile at sign-up, e-mail at sign-up and password reset): 6 digits, stored only as an HMAC, 10 min (e-mail) / 5 min (SMS), single use, 5 wrong tries, 30 s resend cooldown, 5 sends per hour per destination.
 
-Delivery (configure with environment variables before starting uvicorn):
+### Choosing the database
+
+Users, password hashes, OTP records, pending sign-ups, throttling counters and sessions are all persisted through the `AuthStore` interface in `auth_store.py`. The auth routes and the frontend never see the database, so switching is configuration plus one class, not a rewrite.
+
+| Variable | Meaning |
+| --- | --- |
+| `VELTRIX_AUTH_DATABASE_URL` | Auth-specific database URL (highest priority) |
+| `DATABASE_URL` | Shared application database URL |
+| `VELTRIX_AUTH_DB` | Legacy: path of a SQLite file |
+| _(none)_ | SQLite file `backend/data/auth.db` |
+
+Built in: `sqlite:///data/auth.db` (relative), `sqlite:////var/lib/veltrix/auth.db` (absolute), `sqlite:///:memory:` and `memory://` (volatile, for tests). Any other scheme (`postgresql://`, `mongodb://`, ...) needs a store registered for it; until then the API logs a clear error and answers 503 on `/auth/*` rather than quietly using another database. To add one:
+
+```python
+# my_postgres_store.py  (implement every abstract method of AuthStore; create_user must raise DuplicateEmailError on a duplicate e-mail)
+from auth_store import AuthStore, register_store
+class PostgresAuthStore(AuthStore): ...
+register_store("postgresql", lambda url: PostgresAuthStore(url))   # import this module before the first /auth request
+```
+
+The contract tests in `test_auth_store.py` (`StoreContractMixin`) and the whole `test_auth_service.py` suite run against both built-in stores, so a new store can be checked by adding it to `STORES`. Credentials in a URL are never logged.
+
+### Delivery and local-development OTPs
+
+Configure with environment variables before starting uvicorn:
 
 | Purpose | Variables |
 | --- | --- |
 | E-mail (SMTP) | `VELTRIX_SMTP_HOST`, `VELTRIX_SMTP_PORT` (587), `VELTRIX_SMTP_USER`, `VELTRIX_SMTP_PASSWORD`, `VELTRIX_SMTP_FROM`, `VELTRIX_SMTP_SECURITY` (`starttls` / `ssl` / `none`) |
 | SMS (Twilio) | `VELTRIX_TWILIO_SID`, `VELTRIX_TWILIO_TOKEN`, `VELTRIX_TWILIO_FROM` |
 | Cookies | `VELTRIX_AUTH_COOKIE_SECURE=1` (HTTPS), `VELTRIX_AUTH_COOKIE_SAMESITE` (`lax` default) |
-| Other | `VELTRIX_AUTH_DB` (database path), `VELTRIX_AUTH_SECRET` (OTP HMAC key; random and stored in the DB if unset) |
-| Local dev only | `VELTRIX_AUTH_EXPOSE_OTP=1` also returns the OTP in API responses |
+| Secrets | `VELTRIX_AUTH_SECRET` (OTP HMAC key; random and stored in the database if unset) |
+| Environment | `VELTRIX_ENV=development` turns on the dev OTP echo below; `VELTRIX_ENV=production` forces it off |
+| Dev OTP echo | `VELTRIX_AUTH_EXPOSE_OTP=1` is the explicit opt-in (ignored when `VELTRIX_ENV=production`) |
 
-Without SMTP / Twilio settings the API prints each code in the server console (clearly labelled DEV) and the UI says so. That is for local development; real users need real delivery configured.
+Without SMTP / Twilio settings the API prints each code in its console (labelled DEV). For the smoothest local testing start the API with `VELTRIX_ENV=development`: send-code responses then also carry the code, and the sign-in screens show a small dashed **DEV** box under the code boxes with the code and a **Fill code** button (mobile OTP, e-mail OTP and forgot-password). The echo is deliberately narrow: it only happens when that channel has no real provider (a configured SMTP / Twilio channel never echoes), never for a forgot-password request on an unregistered e-mail (that endpoint must not reveal which e-mails exist), and the helper is compiled out of production frontend builds (`import.meta.env.PROD`). Without the echo the box just tells you to look in the API console.
 
-Tests: `cd backend && python -m unittest test_auth_service test_auth_api` and `cd frontend && npm test`.
+Tests: `cd backend && python -m unittest test_auth_service test_auth_store test_auth_api` (the last needs FastAPI) and `cd frontend && npm test`.

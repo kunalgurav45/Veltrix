@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createAuthApi, AuthApiError } from "../src/auth/authApi.js";
 import {
-  authErrorMessage, buildMobile, formatCountdown, initialsOf, maskEmail, maskMobile, normalizeDialCode,
+  authErrorMessage, buildMobile, devHelp, formatCountdown, initialsOf, maskEmail, maskMobile, normalizeDialCode,
   normalizeEmail, passwordChecks, passwordStrength, sanitizeOtp, validateEmail, validateName, validateOtp, validatePassword,
 } from "../src/auth/authLogic.js";
 
@@ -111,4 +111,18 @@ test("api client maps rate limits, validation errors and network failures", asyn
   await assert.rejects(invalid.login("a@b.co", "p"), (error) => error.status === 422 && /check the details/.test(error.message));
   const offline = createAuthApi({ base: "x", fetchImpl: async () => { throw new TypeError("Failed to fetch"); } });
   await assert.rejects(offline.session(), (error) => error.code === "network" && /Can't reach/.test(error.message));
+});
+
+test("dev OTP helper only appears when no provider delivered the code, and never invents a code", () => {
+  assert.equal(devHelp(null, "sms"), null);
+  assert.equal(devHelp({ delivery: "live", dev_otp: "123456" }, "email"), null); // a real provider sent it: no helper, no code
+  const echoed = devHelp({ delivery: "console", dev_otp: "483920" }, "sms");
+  assert.equal(echoed.code, "483920");
+  assert.match(echoed.text, /SMS/);
+  const consoleOnly = devHelp({ delivery: "console" }, "email");
+  assert.equal(consoleOnly.code, "");
+  assert.match(consoleOnly.text, /terminal running the API/);
+  assert.match(consoleOnly.text, /VELTRIX_ENV=development/);
+  assert.equal(devHelp({ delivery: "console", dev_otp: "12ab56" }, "email").code, ""); // malformed values are ignored
+  assert.match(devHelp({ delivery: "console" }, "email", { unregisteredNote: true }).text, /no account/);
 });

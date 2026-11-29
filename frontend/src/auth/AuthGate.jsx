@@ -52,19 +52,27 @@ function AuthExperience() {
   }
 }
 
-function Gate({ splash, children }) {
+function Gate({ splash, splashNode, children }) {
   const { status } = useAuth();
-  // The splash always runs first (and its terminal sits behind it, as before). Once it is
-  // gone, only a verified session may see the terminal; everyone else gets the Auth Gate.
-  if (splash || status === "authenticated") return <>{children}</>;
-  return <AuthExperience />;
+  // The terminal is mounted ONLY for a verified session. Everyone else (including while the session
+  // is still being checked) gets the solid Auth Gate, so no dashboard can flash or bleed through.
+  // While the splash plays, the gate is already in place beneath it (inert, so it cannot take focus
+  // or key presses); when the splash fades out it reveals the gate directly, not a dashboard.
+  return (
+    <>
+      {status === "authenticated" ? children : (
+        <div className="vxAuthLayer" inert={splash || undefined}><AuthExperience /></div>
+      )}
+      {splash && splashNode}
+    </>
+  );
 }
 
-/** Splash -> Auth Gate -> Terminal. Wrap the terminal and pass the splash flag. */
-export default function AuthGate({ splash = false, children }) {
+/** Splash -> Auth Gate -> Terminal. Wrap the terminal; pass the splash flag and the splash element. */
+export default function AuthGate({ splash = false, splashNode = null, children }) {
   return (
     <AuthProvider>
-      <Gate splash={splash}>{children}</Gate>
+      <Gate splash={splash} splashNode={splashNode}>{children}</Gate>
     </AuthProvider>
   );
 }

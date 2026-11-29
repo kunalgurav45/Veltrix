@@ -5,6 +5,7 @@ lines: import ``router`` and ``app.include_router(router)``.
 """
 
 import functools
+import logging
 from typing import Optional
 
 from fastapi import APIRouter, Request
@@ -12,6 +13,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from auth_service import AuthError, AuthService, build_default_service
+from auth_store import AuthStoreConfigError, AuthStoreError
+
+log = logging.getLogger("veltrix.auth")
 
 SESSION_COOKIE = "veltrix_session"
 
@@ -21,7 +25,11 @@ _service: Optional[AuthService] = None
 
 
 def get_service() -> AuthService:
-    """Lazily build the service so importing the app never touches the database."""
+    """Lazily build the service so importing the app never touches the database.
+
+    The database comes from the environment (VELTRIX_AUTH_DATABASE_URL / DATABASE_URL / VELTRIX_AUTH_DB);
+    see ``auth_store.py``. Routes only ever see ``AuthService``, never the database.
+    """
     global _service
     if _service is None:
         _service = build_default_service()
@@ -85,6 +93,14 @@ def _guarded(handler):
             return handler(*args, **kwargs)
         except AuthError as err:
             return _error(err)
+        except AuthStoreConfigError:
+            # e.g. DATABASE_URL points at a database with no registered store. The operator needs the
+            # detail (logged); the visitor only needs to know sign-in is unavailable.
+            log.exception("Auth storage is misconfigured")
+            return _error(AuthError(503, "auth_unavailable", "Sign-in is temporarily unavailable. Please try again later."))
+        except AuthStoreError:
+            log.exception("Auth storage failure")
+            return _error(AuthError(503, "auth_unavailable", "Sign-in is temporarily unavailable. Please try again later."))
     return wrapper
 
 

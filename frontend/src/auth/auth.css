@@ -1,17 +1,21 @@
 /* Veltrix Authentication & Onboarding — scoped vanilla CSS (no Tailwind).
-   Everything is namespaced under .vxAuth (screens) or .vxAcct (top-bar account chip). */
+   Everything is namespaced under .vxAuth (screens) or .vxAcct (top-bar account chip).
+   Every surface is a solid, opaque colour (no alpha), so nothing behind the gate can ever show through. */
+
+/* wrapper added by AuthGate (so the gate can be made inert under the splash); it must not affect layout */
+.vxAuthLayer { display: contents; }
 
 .vxAuth, .vxAuth *, .vxAuth *::before, .vxAuth *::after { box-sizing: border-box; }
 
 .vxAuth {
   --vxa-bg: #141414;
-  --vxa-surface: #1f1f1f;
+  --vxa-surface: #1a1a1a;
   --vxa-surface-2: #262626;
-  --vxa-line: #343434;
-  --vxa-line-soft: #2b2b2b;
-  --vxa-text: #d9d9d9;
-  --vxa-strong: #f4f4f4;
-  --vxa-muted: #8f8f8f;
+  --vxa-line: #3d3d3d;
+  --vxa-line-soft: #2e2e2e;
+  --vxa-text: #e2e2e2;
+  --vxa-strong: #ffffff;
+  --vxa-muted: #a8a8a8;
   --vxa-gold: #d4af37;
   --vxa-gold-hi: #f0d075;
   --vxa-gold-lo: #8a6a14;
@@ -24,30 +28,14 @@
   place-items: center;
   padding: 16px;
   overflow: hidden;
-  background: var(--vxa-bg);
+  background: var(--vxa-bg); /* solid: no animation on the root, so it is opaque from the first frame */
   color: var(--vxa-text);
   font-size: 14px;
   line-height: 1.5;
-  animation: vxaFadeIn 0.45s ease both;
 }
 
-/* ----- backdrop: soft gold glow + faint chart grid ----- */
-.vxAuth__bg { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.vxAuth__bg::before {
-  content: ""; position: absolute; inset: 0;
-  background:
-    radial-gradient(60% 50% at 50% 0%, rgba(212, 175, 55, 0.16), transparent 70%),
-    radial-gradient(40% 40% at 90% 100%, rgba(212, 175, 55, 0.07), transparent 70%);
-}
-.vxAuth__bg::after {
-  content: ""; position: absolute; inset: 0;
-  background-image:
-    linear-gradient(rgba(212, 175, 55, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(212, 175, 55, 0.05) 1px, transparent 1px);
-  background-size: 44px 44px;
-  -webkit-mask-image: radial-gradient(ellipse at 50% 35%, #000 0%, transparent 70%);
-  mask-image: radial-gradient(ellipse at 50% 35%, #000 0%, transparent 70%);
-}
+/* ----- backdrop: plain solid dark (no glows, no grid, no transparency) ----- */
+.vxAuth__bg { position: absolute; inset: 0; pointer-events: none; background: var(--vxa-bg); }
 
 /* ----- card ----- */
 .vxAuth__card {
@@ -63,15 +51,11 @@
   display: flex;
   flex-direction: column;
   gap: clamp(10px, 1.8vh, 16px);
-  background: linear-gradient(180deg, #212121, var(--vxa-surface) 40%);
-  border: 1px solid var(--vxa-line);
+  background: var(--vxa-surface);
+  border: 1px solid var(--vxa-gold);
   border-radius: 16px;
-  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(212, 175, 55, 0.05);
-  animation: vxaRise 0.5s cubic-bezier(0.2, 0.8, 0.25, 1) both;
-}
-.vxAuth__card::before {
-  content: ""; position: absolute; left: 12%; right: 12%; top: -1px; height: 1px;
-  background: linear-gradient(90deg, transparent, var(--vxa-gold), transparent);
+  box-shadow: 0 24px 60px #000000;
+  animation: vxaRise 0.4s cubic-bezier(0.2, 0.8, 0.25, 1) both;
 }
 .vxAuth__card--hero { text-align: center; }
 
@@ -90,7 +74,7 @@
 .vxAuth__steps { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
 .vxAuth__steps li { flex: 1; height: 3px; border-radius: 3px; background: var(--vxa-line); transition: background 0.3s ease; }
 .vxAuth__steps li.is-done { background: var(--vxa-gold-lo); }
-.vxAuth__steps li.is-current { background: linear-gradient(90deg, var(--vxa-gold), var(--vxa-gold-hi)); }
+.vxAuth__steps li.is-current { background: var(--vxa-gold); }
 
 /* ----- heading ----- */
 .vxAuth__head { display: grid; gap: 4px; }
@@ -110,7 +94,7 @@
 .vxAuth__row { display: flex; justify-content: flex-end; margin-top: -4px; }
 
 .vxAuth__field { display: grid; gap: 6px; min-width: 0; }
-.vxAuth__field > label { color: var(--vxa-text); font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
+.vxAuth__field > label, .vxAuth__field > .vxAuth__label { color: var(--vxa-text); font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
 .vxAuth__control { position: relative; display: flex; min-width: 0; }
 .vxAuth input:not(.vxAuth__otpBox) {
   width: 100%; min-width: 0; height: 44px; padding: 0 14px;
@@ -119,9 +103,9 @@
   font: inherit; font-size: 16px; /* 16px stops iOS zooming on focus */
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.vxAuth input::placeholder { color: #666; }
+.vxAuth input::placeholder { color: #7f7f7f; }
 .vxAuth input:focus, .vxAuth input:focus-visible {
-  outline: none; border-color: var(--vxa-gold); box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.18);
+  outline: none; border-color: var(--vxa-gold); box-shadow: 0 0 0 1px var(--vxa-gold);
 }
 .vxAuth__control input[type="password"], .vxAuth__control input[type="text"] { padding-right: 62px; }
 .vxAuth__reveal {
@@ -131,7 +115,7 @@
 }
 .vxAuth__reveal:hover { color: var(--vxa-gold); }
 .vxAuth__field.is-invalid input:not(.vxAuth__otpBox) { border-color: var(--vxa-red); }
-.vxAuth__field.is-invalid input:focus { box-shadow: 0 0 0 3px rgba(242, 54, 69, 0.2); }
+.vxAuth__field.is-invalid input:focus { box-shadow: 0 0 0 1px var(--vxa-red); }
 .vxAuth__error { margin: 0; color: #ff7b86; font-size: 12px; }
 .vxAuth__hint { margin: 0; color: var(--vxa-muted); font-size: 12px; }
 
@@ -162,7 +146,7 @@
   font: inherit; font-size: 22px; font-weight: 600; caret-color: var(--vxa-gold);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.vxAuth__otpBox:focus { outline: none; border-color: var(--vxa-gold); box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.18); }
+.vxAuth__otpBox:focus { outline: none; border-color: var(--vxa-gold); box-shadow: 0 0 0 1px var(--vxa-gold); }
 .vxAuth__otp.is-invalid .vxAuth__otpBox { border-color: var(--vxa-red); }
 
 /* buttons */
@@ -173,12 +157,12 @@
 }
 .vxAuth__btn:active:not(:disabled) { transform: translateY(1px); }
 .vxAuth__btn:focus-visible, .vxAuth__link:focus-visible, .vxAuth__back:focus-visible, .vxAuth__reveal:focus-visible { outline: 2px solid var(--vxa-gold); outline-offset: 2px; }
-.vxAuth__btn--gold { background: linear-gradient(180deg, #e8c758, #c79a1e); color: #1a1405; box-shadow: 0 6px 20px rgba(212, 175, 55, 0.18); }
-.vxAuth__btn--gold:hover:not(:disabled) { filter: brightness(1.08); }
-.vxAuth__btn--ghost { background: transparent; color: var(--vxa-strong); border-color: var(--vxa-line); }
-.vxAuth__btn--ghost:hover:not(:disabled) { border-color: var(--vxa-gold); color: var(--vxa-gold-hi); }
+.vxAuth__btn--gold { background: var(--vxa-gold); color: #141414; border-color: var(--vxa-gold); }
+.vxAuth__btn--gold:hover:not(:disabled) { background: var(--vxa-gold-hi); border-color: var(--vxa-gold-hi); }
+.vxAuth__btn--ghost { background: var(--vxa-surface); color: var(--vxa-strong); border-color: var(--vxa-gold-lo); }
+.vxAuth__btn--ghost:hover:not(:disabled) { border-color: var(--vxa-gold); color: var(--vxa-gold-hi); background: var(--vxa-surface-2); }
 .vxAuth__btn:disabled { opacity: 0.6; cursor: not-allowed; }
-.vxAuth__link { background: none; border: 0; padding: 0; color: var(--vxa-gold); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(212, 175, 55, 0.4); }
+.vxAuth__link { background: none; border: 0; padding: 0; color: var(--vxa-gold); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--vxa-gold-lo); }
 .vxAuth__link:hover:not(:disabled) { color: var(--vxa-gold-hi); }
 .vxAuth__link:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -191,9 +175,16 @@
 
 /* notices */
 .vxAuth__notice { padding: 10px 12px; border-radius: 10px; font-size: 12.5px; border: 1px solid; overflow-wrap: anywhere; }
-.vxAuth__notice--error { color: #ff8b95; background: rgba(242, 54, 69, 0.1); border-color: rgba(242, 54, 69, 0.4); }
+.vxAuth__notice--error { color: #ff9aa2; background: #2b1619; border-color: #7a2a31; }
 .vxAuth__notice--info { color: var(--vxa-text); background: var(--vxa-surface-2); border-color: var(--vxa-line); }
-.vxAuth__notice--success { color: #4fd1b8; background: rgba(8, 153, 129, 0.12); border-color: rgba(8, 153, 129, 0.4); }
+.vxAuth__notice--success { color: #5fe0c7; background: #0f2823; border-color: #0b6b5b; }
+
+/* developer-only OTP helper (hidden in production builds): compact, quiet, clearly labelled */
+.vxAuth__dev { display: grid; gap: 6px; padding: 8px 10px; background: var(--vxa-bg); border: 1px dashed var(--vxa-gold-lo); border-radius: 10px; }
+.vxAuth__devTag { justify-self: start; padding: 0 6px; border: 1px solid var(--vxa-gold-lo); border-radius: 4px; color: var(--vxa-gold); font-size: 10px; font-weight: 700; letter-spacing: 0.12em; line-height: 16px; }
+.vxAuth__devText { margin: 0; color: var(--vxa-muted); font-size: 12px; overflow-wrap: anywhere; }
+.vxAuth__devCode { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.vxAuth__devCode code { color: var(--vxa-gold-hi); font-size: 18px; font-weight: 700; letter-spacing: 0.3em; font-variant-numeric: tabular-nums; }
 
 .vxAuth__resend { margin: 0; text-align: center; color: var(--vxa-muted); font-size: 12.5px; }
 .vxAuth__resend strong { color: var(--vxa-gold); font-variant-numeric: tabular-nums; }
@@ -227,11 +218,10 @@
   .vxAuth__phone { grid-template-columns: 64px minmax(0, 1fr); }
 }
 
-@keyframes vxaFadeIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes vxaRise { from { opacity: 0; transform: translateY(14px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes vxaRise { from { transform: translateY(10px); } to { transform: none; } }
 @keyframes vxaSpin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .vxAuth, .vxAuth__card, .vxAuth__spinner { animation: none; }
+  .vxAuth__card, .vxAuth__spinner { animation: none; }
   .vxAuth__steps li, .vxAuth__btn, .vxAuth input { transition: none; }
 }
 

@@ -145,3 +145,22 @@ export function authErrorMessage(error) {
   if (error.message && error.status === 503) return error.message;
   return STATUS_FALLBACK[error.status] || "Something went wrong. Please try again.";
 }
+
+/**
+ * Describe the local-development OTP helper for a send result, or null when it does not apply.
+ * It only applies when the API says no real provider delivered the code (`delivery: "console"`).
+ * The code itself is shown only if the API chose to echo it (dev mode), never otherwise.
+ * `channel` is "sms" or "email". The UI also hides the helper entirely in production builds.
+ */
+export function devHelp(result, channel = "email", { unregisteredNote = false } = {}) {
+  if (!result || result.delivery !== "console") return null;
+  const via = channel === "sms" ? "SMS" : "email";
+  const code = /^\d{6}$/.test(String(result.dev_otp ?? "")) ? String(result.dev_otp) : "";
+  const note = unregisteredNote ? " If this email has no account, no code is generated." : "";
+  return {
+    code,
+    text: code
+      ? `Local dev: no ${via} provider is configured, so the API returned the code for you.${note}`
+      : `Local dev: no ${via} provider is configured. Find the code in the terminal running the API (set VELTRIX_ENV=development to show it here).${note}`,
+  };
+}

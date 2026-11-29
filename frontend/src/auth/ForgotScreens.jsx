@@ -1,20 +1,13 @@
 import { useState } from "react";
 import AuthShell from "./AuthShell.jsx";
 import OtpInput from "./OtpInput.jsx";
-import { AuthButton, AuthField, AuthNotice, ResendRow } from "./AuthUi.jsx";
+import { AuthButton, AuthField, AuthNotice, DevOtpHint, ResendRow } from "./AuthUi.jsx";
 import {
-  SCREENS, STRENGTH_LABELS, authErrorMessage, maskEmail, normalizeEmail, passwordChecks, passwordStrength,
+  SCREENS, STRENGTH_LABELS, authErrorMessage, devHelp, maskEmail, normalizeEmail, passwordChecks, passwordStrength,
   validateEmail, validateOtp, validatePassword,
 } from "./authLogic.js";
 import { useAuth } from "./authContext.js";
 import useCountdown from "./useCountdown.js";
-
-function devHint(result) {
-  const parts = [];
-  if (result?.delivery === "console") parts.push("Developer mode: no email provider is configured, so the code was printed in the API server console.");
-  if (result?.dev_otp) parts.push(`Dev code: ${result.dev_otp}`);
-  return parts.join(" ");
-}
 
 /** Forgot password, step 1: enter the registered email; the server sends a time-limited Email OTP. */
 export function ForgotEmailScreen({ go, email: initialEmail = "", onSent }) {
@@ -59,7 +52,8 @@ export function ForgotResetScreen({ go, reset }) {
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState({});
   const [failure, setFailure] = useState("");
-  const [info, setInfo] = useState(devHint(reset.result));
+  const [info, setInfo] = useState("");
+  const [dev, setDev] = useState(() => devHelp(reset.result, "email", { unregisteredNote: true }));
   const [busy, setBusy] = useState(false);
   const countdown = useCountdown(reset.result?.resend_in ?? 30);
   const strength = passwordStrength(password);
@@ -90,7 +84,7 @@ export function ForgotResetScreen({ go, reset }) {
     setBusy(true); setFailure("");
     try {
       const result = await api.forgotPassword(reset.email);
-      setOtp(""); setInfo(devHint(result) || "If that email is registered, a new code is on its way."); countdown.restart(result.resend_in ?? 30);
+      setOtp(""); setDev(devHelp(result, "email", { unregisteredNote: true })); setInfo("If that email is registered, a new code is on its way."); countdown.restart(result.resend_in ?? 30);
     } catch (error) { setFailure(authErrorMessage(error)); }
     setBusy(false);
   }
@@ -103,10 +97,11 @@ export function ForgotResetScreen({ go, reset }) {
         <AuthNotice tone="info">{info}</AuthNotice>
         <AuthNotice tone="error">{failure}</AuthNotice>
         <div className={`vxAuth__field${errors.otp ? " is-invalid" : ""}`}>
-          <label>Email code</label>
+          <span className="vxAuth__label" id="vxAuthResetCodeLabel">Email code</span>
           <OtpInput value={otp} onChange={(value) => { setOtp(value); setErrors((prev) => ({ ...prev, otp: "" })); }}
             invalid={Boolean(errors.otp || failure)} autoFocus label="Password reset code" />
           {errors.otp && <p className="vxAuth__error">{errors.otp}</p>}
+          <DevOtpHint help={dev} onUse={(code) => { setOtp(code); setErrors((prev) => ({ ...prev, otp: "" })); setFailure(""); }} />
         </div>
         <AuthField label="New password" name="new-password" type="password" revealable autoComplete="new-password" placeholder="At least 8 characters"
           value={password} onChange={(event) => setPassword(event.target.value)} error={errors.password}>

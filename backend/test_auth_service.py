@@ -1,7 +1,13 @@
 """Auth core tests (standard library only; run with: python -m unittest test_auth_service)."""
+import hashlib
+import os
 import unittest
 
 from auth_service import AuthConfig, AuthError, AuthService, MemoryDelivery, hash_password, verify_password
+from auth_store import MemoryAuthStore, SqliteAuthStore
+
+# test_auth_store.py re-runs this whole module against another storage implementation by setting this variable.
+STORE_ENV = "VELTRIX_TEST_AUTH_STORE"
 
 PHONE = "+919876543210"
 PASSWORD = "Veltrix2026"
@@ -22,7 +28,8 @@ def make_service(**overrides):
     config = AuthConfig(db_path=":memory:", scrypt_n=2 ** 4, **overrides)
     clock = Clock()
     delivery = MemoryDelivery()
-    return AuthService(config=config, delivery=delivery, clock=clock), delivery, clock
+    store = MemoryAuthStore() if os.environ.get(STORE_ENV) == "memory" else SqliteAuthStore(":memory:")
+    return AuthService(config=config, delivery=delivery, clock=clock, store=store), delivery, clock
 
 
 def register(service, delivery, email="trader@example.com", name="Test Trader", password=PASSWORD, phone=PHONE):
@@ -50,7 +57,7 @@ class SignupTests(unittest.TestCase):
         user, token = register(self.service, self.delivery)
         self.assertEqual(user["email"], "trader@example.com")
         self.assertEqual(self.service.get_session(token)["name"], "Test Trader")
-        stored = self.service._db.execute("SELECT password_hash FROM users").fetchone()[0]
+        stored = self.service.store.get_user_by_email("trader@example.com")["password_hash"]
         self.assertTrue(stored.startswith("scrypt$"))
         self.assertNotIn(PASSWORD, stored)
 
@@ -72,7 +79,7 @@ class SignupTests(unittest.TestCase):
             self.service.start_signup(token, "Dup", "trader@example.com", "Another123")
         user, _ = self.service.login("trader@example.com", PASSWORD)
         self.assertEqual(user["name"], "Test Trader")
-        self.assertEqual(self.service._db.execute("SELECT COUNT(*) FROM users").fetchone()[0], 1)
+        self.assertEqual(self.service.store.get_user_by_email("trader@example.com")["name"], "Test Trader")
 
     def test_database_enforces_uniqueness_if_two_signups_race(self):
         """Both sign-ups start before either finishes; only the first to verify may create the account."""
@@ -82,12 +89,9 @@ class SignupTests(unittest.TestCase):
         self.service.start_signup(tokens[0], "First", "race@example.com", PASSWORD)
         code = self.delivery.last_code("race@example.com")
         # Simulate a second pending sign-up for the same email having slipped through.
-        self.service._db.execute(
-            "INSERT OR REPLACE INTO pending_signups(email, name, phone, password_hash, expires_at) VALUES(?,?,?,?,?)",
-            ("race@example.com", "Second", "+919123456789", hash_password("Other1234", n=16), self.clock() + 999))
-        self.service._db.execute(
-            "INSERT INTO users(email, name, phone, password_hash, created_at) VALUES('race@example.com','Winner','+1','x',1)")
-        self.service._db.commit()
+        self.service.store.put_pending_signup(
+            "race@example.com", "Second", "+919123456789", hash_password("Other1234", n=16), self.clock() + 999)
+        self.service.store.create_user("race@example.com", "Winner", "+1", "x", 1)
         with self.assertRaises(AuthError) as caught:
             self.service.verify_signup("race@example.com", code)
         self.assertEqual(caught.exception.code, "email_exists")
@@ -167,12 +171,12 @@ class SignupTests(unittest.TestCase):
         with self.assertLogs("veltrix.auth", level="ERROR"), self.assertRaises(AuthError) as caught:
             self.service.send_phone_otp(PHONE)
         self.assertEqual(caught.exception.code, "delivery_failed")
-        self.assertEqual(self.service._db.execute("SELECT COUNT(*) FROM otps").fetchone()[0], 0)
+        self.assertIsNone(self.service.store.get_otp("signup_phone", PHONE))
 
     def test_otp_is_not_stored_in_plain_text(self):
         self.service.send_phone_otp(PHONE)
         code = self.delivery.last_code(PHONE)
-        stored = self.service._db.execute("SELECT code_hash FROM otps").fetchone()[0]
+        stored = self.service.store.get_otp("signup_phone", PHONE)["code_hash"]
         self.assertNotIn(code, stored)
         self.assertEqual(len(code), 6)
 
@@ -225,8 +229,9 @@ class LoginSessionTests(unittest.TestCase):
 
     def test_session_token_is_stored_hashed(self):
         _, token = self.service.login("trader@example.com", PASSWORD)
-        hashes = [row[0] for row in self.service._db.execute("SELECT token_hash FROM sessions")]
-        self.assertNotIn(token, hashes)
+        store, now = self.service.store, int(self.clock())
+        self.assertIsNone(store.get_session_user(token, now))  # the raw token is not a lookup key
+        self.assertEqual(store.get_session_user(hashlib.sha256(token.encode()).hexdigest(), now)["email"], "trader@example.com")
 
 
 class PasswordResetTests(unittest.TestCase):
