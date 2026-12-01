@@ -48,13 +48,11 @@ export function createAuthApi({ base, fetchImpl } = {}) {
     session: () => call("GET", "/session"),
     logout: () => call("POST", "/logout"),
     login: (email, password) => call("POST", "/login", { email, password }),
-    sendPhoneOtp: (phone) => call("POST", "/signup/phone/send", { phone }),
-    verifyPhoneOtp: (phone, otp) => call("POST", "/signup/phone/verify", { phone, otp }),
-    startSignup: ({ phoneToken, name, email, password }) =>
-      call("POST", "/signup/start", { phone_token: phoneToken, name, email, password }),
+    startSignup: ({ name, email, password }) => call("POST", "/signup/start", { name, email, password }),
     resendSignupOtp: (email) => call("POST", "/signup/resend", { email }),
     verifySignup: (email, otp) => call("POST", "/signup/verify", { email, otp }),
     forgotPassword: (email) => call("POST", "/password/forgot", { email }),
-    resetPassword: (email, otp, newPassword) => call("POST", "/password/reset", { email, otp, new_password: newPassword }),
+    checkResetLink: (email, token) => call("POST", "/password/reset/check", { email, token }),
+    resetPassword: (email, token, newPassword) => call("POST", "/password/reset", { email, token, new_password: newPassword }),
   };
 }

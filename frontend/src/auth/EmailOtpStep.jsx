@@ -6,13 +6,13 @@ import { SCREENS, authErrorMessage, devHelp, maskEmail, validateOtp } from "./au
 import { useAuth } from "./authContext.js";
 import useCountdown from "./useCountdown.js";
 
-/** Step 3b: 6-digit e-mail OTP; success creates the account, starts the session and opens the terminal. */
+/** Sign-up step 2 of 2: 6-digit e-mail OTP; success creates the account, starts the session and opens the terminal. */
 export default function EmailOtpStep({ go, signup }) {
   const { api, signedIn } = useAuth();
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
-  const [dev, setDev] = useState(() => devHelp(signup.startResult, "email"));
+  const [dev, setDev] = useState(() => devHelp(signup.startResult));
   const [busy, setBusy] = useState(false);
   const countdown = useCountdown(signup.startResult?.resend_in ?? 30);
 
@@ -42,7 +42,7 @@ export default function EmailOtpStep({ go, signup }) {
     setBusy(true); setError("");
     try {
       const result = await api.resendSignupOtp(signup.email);
-      setOtp(""); setDev(devHelp(result, "email")); setInfo("A new code is on its way."); countdown.restart(result.resend_in ?? 30);
+      setOtp(""); setDev(devHelp(result)); setInfo("A new code is on its way."); countdown.restart(result.resend_in ?? 30);
     } catch (failure) {
       if (failure.code === "cooldown") countdown.restart(failure.retryAfter || 30);
       if (failure.code === "no_pending_signup") { go(SCREENS.DETAILS, { notice: failure.message }); return; }
@@ -52,7 +52,7 @@ export default function EmailOtpStep({ go, signup }) {
   }
 
   return (
-    <AuthShell screen={SCREENS.EMAIL_OTP} title="Verify your email" step={{ current: 3, total: 3, label: "Email verification" }}
+    <AuthShell screen={SCREENS.EMAIL_OTP} title="Verify your email" step={{ current: 2, total: 2, label: "Email verification" }}
       subtitle={`Enter the 6-digit code we emailed to ${maskEmail(signup.email)}. It expires in 10 minutes.`}
       onBack={() => go(SCREENS.DETAILS)} backLabel="Edit details">
       <form className="vxAuth__form" onSubmit={verify} noValidate>

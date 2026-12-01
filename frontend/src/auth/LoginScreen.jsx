@@ -34,7 +34,7 @@ export default function LoginScreen({ go, email: initialEmail = "", flash = "" }
   return (
     <AuthShell screen={SCREENS.LOGIN} title="Sign in" subtitle="Welcome back. Enter your email and password to open the terminal."
       onBack={() => go(SCREENS.WELCOME)}
-      footer={<p>New to Veltrix? <button type="button" className="vxAuth__link" onClick={() => go(SCREENS.PHONE)}>Open an account</button></p>}>
+      footer={<p>New to Veltrix? <button type="button" className="vxAuth__link" onClick={() => go(SCREENS.DETAILS)}>Open an account</button></p>}>
       <form className="vxAuth__form" onSubmit={submit} noValidate>
         <AuthNotice tone="success">{flash}</AuthNotice>
         <AuthNotice tone="error">{failure}</AuthNotice>

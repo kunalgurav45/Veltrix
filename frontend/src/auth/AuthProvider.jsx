@@ -45,8 +45,10 @@ export default function AuthProvider({ children }) {
     try { await api.logout(); } catch { /* the cookie may already be gone; the local state is cleared regardless */ }
     setState({ status: "anonymous", user: null, notice: "You've been signed out." });
   }, []);
+  // Used after a password reset: the server has already revoked every session, so just drop the local one.
+  const endSession = useCallback(() => setState({ status: "anonymous", user: null, notice: "" }), []);
   const clearNotice = useCallback(() => setState((prev) => (prev.notice ? { ...prev, notice: "" } : prev)), []);
 
-  const value = useMemo(() => ({ ...state, api, signedIn, logout, clearNotice }), [state, signedIn, logout, clearNotice]);
+  const value = useMemo(() => ({ ...state, api, signedIn, logout, endSession, clearNotice }), [state, signedIn, logout, endSession, clearNotice]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -176,16 +176,24 @@ node tests/browser-smoke.cjs
 - Yahoo Finance's terms restrict commercial or redistributed use.
 
 
-## Accounts, OTP and sessions (Auth & Onboarding)
+## Accounts, email OTP and sessions (Auth & Onboarding)
 
-Entry sequence: splash animation -> Auth Gate (if there is no verified session) -> terminal.
+Entry sequence: splash animation -> **Welcome to Veltrix** card (once the session has been checked) -> auth flow -> terminal (only after sign-in).
+
+| Flow | Screens |
+| --- | --- |
+| Open an account | Full name + email + password -> 6-digit **email OTP** -> account created and signed in. There is no mobile / SMS step. |
+| Sign in to Veltrix | Email + password. No OTP, and any number of devices can be signed in at once. |
+| Forgot password | Email -> "check your email" -> the **reset link** in that email opens the **New Password** screen -> sign in with the new password. |
 
 - The terminal is a separate component (`Terminal` in `App.jsx`) that `AuthGate` mounts **only** for a verified session, so a signed-out visitor never gets a flash of the dashboard (no terminal DOM, no market requests). While the splash plays, the gate already sits beneath it (inert), so the splash fades straight into a solid dark card.
 - Frontend: `frontend/src/auth/` (all screens, styles and API helpers). Touchpoints in existing files: `App.jsx` (`App` = splash + `<AuthGate>`, the terminal moved into `Terminal`) and `TopBar.jsx` (`<AccountMenu />`).
 - Backend: `backend/auth_service.py` (business rules, standard library only), `backend/auth_store.py` (storage interface + SQLite and in-memory implementations), `backend/auth_routes.py` (FastAPI router, mounted by 2 lines in `main.py`).
 - One account per email: e-mail is lower-cased and UNIQUE in the store; sign-up answers 409 `email_exists`, sign-in to that account works as normal (repeat logins are always allowed).
 - Passwords: scrypt + random salt. Sessions: random token in an HttpOnly `veltrix_session` cookie (7 days), only its SHA-256 is stored; logout and password reset revoke sessions server-side.
-- OTPs (mobile at sign-up, e-mail at sign-up and password reset): 6 digits, stored only as an HMAC, 10 min (e-mail) / 5 min (SMS), single use, 5 wrong tries, 30 s resend cooldown, 5 sends per hour per destination.
+- Sign-up OTP: 6 digits, stored only as an HMAC, 10 min, single use, 5 wrong tries, 30 s resend cooldown, 5 sends per hour per address. The account is only created once the code is verified; an email that already has an account is rejected at the first step (409 `email_exists`) before anything is emailed.
+- Reset link: `<VELTRIX_APP_URL>/#reset-password?token=...&email=...`. The token is 256-bit random, stored only as an HMAC, valid 30 min, single use, and a newer link replaces the older one. It travels in the URL **fragment**, so it is never sent to a server or leaked through a `Referer` header; the app reads it once and removes it from the address bar. A reset overwrites the stored password hash, signs the user out everywhere and clears any login lockout. `POST /auth/password/forgot` answers identically for unknown emails (no account discovery).
+- API: `POST /auth/signup/start` (`name`, `email`, `password`), `/auth/signup/resend`, `/auth/signup/verify`, `/auth/login`, `/auth/session`, `/auth/logout`, `/auth/password/forgot`, `/auth/password/reset/check` (is the link still good?), `/auth/password/reset` (`email`, `token`, `new_password`). The old `/auth/signup/phone/*` endpoints were removed.
 
 ### Choosing the database
 
@@ -207,21 +215,25 @@ class PostgresAuthStore(AuthStore): ...
 register_store("postgresql", lambda url: PostgresAuthStore(url))   # import this module before the first /auth request
 ```
 
+The store keeps its legacy phone-verification methods and `phone` column so existing `auth.db` files keep working; sign-up no longer uses them.
+
 The contract tests in `test_auth_store.py` (`StoreContractMixin`) and the whole `test_auth_service.py` suite run against both built-in stores, so a new store can be checked by adding it to `STORES`. Credentials in a URL are never logged.
 
-### Delivery and local-development OTPs
+### Email delivery (real SMTP) and local-development fallback
 
-Configure with environment variables before starting uvicorn:
+Settings are read from environment variables, or from `backend/.env` (copy `backend/.env.example`; the file is git-ignored). The auth service loads that file on its first request through a tiny built-in loader (no extra dependency, `backend/auth_env.py`) and **real environment variables always win** over the file. Point `VELTRIX_ENV_FILE` at another path if you keep it elsewhere.
 
 | Purpose | Variables |
 | --- | --- |
-| E-mail (SMTP) | `VELTRIX_SMTP_HOST`, `VELTRIX_SMTP_PORT` (587), `VELTRIX_SMTP_USER`, `VELTRIX_SMTP_PASSWORD`, `VELTRIX_SMTP_FROM`, `VELTRIX_SMTP_SECURITY` (`starttls` / `ssl` / `none`) |
-| SMS (Twilio) | `VELTRIX_TWILIO_SID`, `VELTRIX_TWILIO_TOKEN`, `VELTRIX_TWILIO_FROM` |
+| Email (SMTP) | `VELTRIX_SMTP_HOST`, `VELTRIX_SMTP_PORT` (587), `VELTRIX_SMTP_USER`, `VELTRIX_SMTP_PASSWORD`, `VELTRIX_SMTP_FROM`, `VELTRIX_SMTP_SECURITY` (`starttls` / `ssl` / `none`; port 465 implies `ssl`) |
+| Reset-link target | `VELTRIX_APP_URL` (public URL of the web app, default `http://localhost:5173`; set it to your real site in production) |
 | Cookies | `VELTRIX_AUTH_COOKIE_SECURE=1` (HTTPS), `VELTRIX_AUTH_COOKIE_SAMESITE` (`lax` default) |
-| Secrets | `VELTRIX_AUTH_SECRET` (OTP HMAC key; random and stored in the database if unset) |
-| Environment | `VELTRIX_ENV=development` turns on the dev OTP echo below; `VELTRIX_ENV=production` forces it off |
-| Dev OTP echo | `VELTRIX_AUTH_EXPOSE_OTP=1` is the explicit opt-in (ignored when `VELTRIX_ENV=production`) |
+| Secrets | `VELTRIX_AUTH_SECRET` (OTP / link HMAC key; random and stored in the database if unset) |
+| Environment | `VELTRIX_ENV=development` turns on the dev echo below; `VELTRIX_ENV=production` forces it off |
+| Dev echo | `VELTRIX_AUTH_EXPOSE_OTP=1` is the explicit opt-in (ignored when `VELTRIX_ENV=production`) |
 
-Without SMTP / Twilio settings the API prints each code in its console (labelled DEV). For the smoothest local testing start the API with `VELTRIX_ENV=development`: send-code responses then also carry the code, and the sign-in screens show a small dashed **DEV** box under the code boxes with the code and a **Fill code** button (mobile OTP, e-mail OTP and forgot-password). The echo is deliberately narrow: it only happens when that channel has no real provider (a configured SMTP / Twilio channel never echoes), never for a forgot-password request on an unregistered e-mail (that endpoint must not reveal which e-mails exist), and the helper is compiled out of production frontend builds (`import.meta.env.PROD`). Without the echo the box just tells you to look in the API console.
+**Gmail (free):** turn on 2-Step Verification, create an *App Password* at https://myaccount.google.com/apppasswords, then set `VELTRIX_SMTP_HOST=smtp.gmail.com`, `VELTRIX_SMTP_USER=you@gmail.com`, `VELTRIX_SMTP_PASSWORD=<the 16-character app password>` (spaces are ignored). Gmail always sends from the authenticated account. **Transactional providers** (Brevo, Resend, SendGrid, Mailgun, Amazon SES, ...) all offer an SMTP relay on their free tier: use their host, SMTP username / key and a verified sender in `VELTRIX_SMTP_FROM`. Messages are sent as multipart (plain text + HTML); a delivery failure is logged on the server and the user sees "we couldn't send the email right now".
 
-Tests: `cd backend && python -m unittest test_auth_service test_auth_store test_auth_api` (the last needs FastAPI) and `cd frontend && npm test`.
+**Without SMTP settings** the API falls back safely to dev mode: the sign-up code and the reset link are printed to the API console (labelled DEV) and a warning is logged at startup so a production deployment cannot miss it. For the smoothest local testing start the API with `VELTRIX_ENV=development`: the responses then also carry the code / link, and the screens show a small dashed **DEV** box (a **Fill code** button under the code boxes, an **Open link** button on "Check your email" that goes straight to the New Password screen). The echo is deliberately narrow: it never happens once SMTP is configured, never for a forgot-password request on an unregistered email, and the helper is compiled out of production frontend builds (`import.meta.env.PROD`). Without the echo the box just tells you to look in the API console.
+
+Tests: `cd backend && python -m unittest test_auth_service test_auth_store test_auth_delivery test_auth_api` (the last needs FastAPI), `cd frontend && npm test && npm run lint`, and the browser test of the whole flow against a mocked API: `VITE_API_URL=http://127.0.0.1:8001 npm run dev`, then `node tests/auth-flow.cjs http://127.0.0.1:5173` (needs Playwright; see the header of that file).

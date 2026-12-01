@@ -2,16 +2,15 @@
 // No React / DOM here so everything is unit-testable with `node --test`.
 
 export const OTP_LENGTH = 6;
-export const DEFAULT_DIAL_CODE = "+91";
 
 export const SCREENS = Object.freeze({
   WELCOME: "welcome",
   LOGIN: "login",
-  PHONE: "signup-phone",
   DETAILS: "signup-details",
   EMAIL_OTP: "signup-email-otp",
   FORGOT: "forgot-email",
-  RESET: "forgot-reset",
+  FORGOT_SENT: "forgot-sent",
+  RESET: "new-password", // only reachable through the e-mailed link (see parseResetHash)
 });
 
 const EMAIL_PATTERN = /^[^@\s]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?\.[A-Za-z]{2,}$/;
@@ -33,27 +32,6 @@ export function validateName(value) {
   if (name.length < 2) return "Name must be at least 2 characters.";
   if (name.length > 60) return "Name must be 60 characters or fewer.";
   return "";
-}
-
-/** "+91" / "91" / " + 91 " -> "+91"; anything that is not 1-4 digits falls back to "". */
-export function normalizeDialCode(value) {
-  const digits = String(value ?? "").replace(/\D/g, "").slice(0, 4);
-  return digits ? `+${digits}` : "";
-}
-
-/** Combine dial code + local number into E.164. Returns { ok, e164, error }. */
-export function buildMobile(dialCode, number) {
-  const dial = normalizeDialCode(dialCode);
-  const local = String(number ?? "").replace(/[\s\-().]/g, "");
-  if (!dial) return { ok: false, e164: "", error: "Enter a country code, e.g. +91." };
-  if (!local) return { ok: false, e164: "", error: "Enter your mobile number." };
-  if (!/^\d+$/.test(local)) return { ok: false, e164: "", error: "Mobile number can only contain digits." };
-  if (dial === "+91" && !/^[6-9]\d{9}$/.test(local)) {
-    return { ok: false, e164: "", error: "Enter a valid 10-digit Indian mobile number." };
-  }
-  const e164 = `${dial}${local}`;
-  if (!/^\+[1-9]\d{7,14}$/.test(e164)) return { ok: false, e164: "", error: "Enter a valid mobile number." };
-  return { ok: true, e164, error: "" };
 }
 
 export function passwordChecks(password) {
@@ -107,11 +85,6 @@ export function maskEmail(email) {
   return `${head}${"•".repeat(Math.max(1, local.length - head.length))}@${domain}`;
 }
 
-export function maskMobile(e164) {
-  const value = String(e164 ?? "");
-  return value.length > 6 ? `${value.slice(0, 3)} ${"•".repeat(value.length - 7)}${value.slice(-4)}` : value;
-}
-
 /** 27 -> "0:27", 125 -> "2:05". */
 export function formatCountdown(seconds) {
   const total = Math.max(0, Math.ceil(Number(seconds) || 0));
@@ -134,7 +107,7 @@ const STATUS_FALLBACK = {
   403: "You don't have access to do that.",
   409: "An account with this email already exists. Sign in instead.",
   429: "Too many attempts. Please wait a moment and try again.",
-  503: "We couldn't send the code right now. Please try again shortly.",
+  503: "We couldn't send the email right now. Please try again shortly.",
 };
 
 /** Friendly message for a failed API call; never leaks raw server internals. */
@@ -148,19 +121,58 @@ export function authErrorMessage(error) {
 
 /**
  * Describe the local-development OTP helper for a send result, or null when it does not apply.
- * It only applies when the API says no real provider delivered the code (`delivery: "console"`).
+ * It only applies when the API says no real e-mail provider delivered the code (`delivery: "console"`).
  * The code itself is shown only if the API chose to echo it (dev mode), never otherwise.
- * `channel` is "sms" or "email". The UI also hides the helper entirely in production builds.
+ * The UI also hides the helper entirely in production builds.
  */
-export function devHelp(result, channel = "email", { unregisteredNote = false } = {}) {
+export function devHelp(result, { unregisteredNote = false } = {}) {
   if (!result || result.delivery !== "console") return null;
-  const via = channel === "sms" ? "SMS" : "email";
   const code = /^\d{6}$/.test(String(result.dev_otp ?? "")) ? String(result.dev_otp) : "";
   const note = unregisteredNote ? " If this email has no account, no code is generated." : "";
   return {
     code,
     text: code
-      ? `Local dev: no ${via} provider is configured, so the API returned the code for you.${note}`
-      : `Local dev: no ${via} provider is configured. Find the code in the terminal running the API (set VELTRIX_ENV=development to show it here).${note}`,
+      ? `Local dev: no email provider is configured, so the API returned the code for you.${note}`
+      : `Local dev: no email provider is configured. Find the code in the terminal running the API (set VELTRIX_ENV=development to show it here).${note}`,
+  };
+}
+
+// ---- password-reset link ---------------------------------------------------------------------------
+// The API e-mails  <app url>/#reset-password?token=...&email=...  The token sits in the URL fragment so
+// it is never sent to any server; the gate reads it once and removes it from the address bar.
+
+export const RESET_ROUTE = "reset-password";
+
+/**
+ * Parse a location hash. Returns null when it is not a reset link at all, `{ email, token }` for a
+ * well-formed one, and `{ email: "", token: "", invalid: true }` for a reset link that is damaged
+ * (so the person sees "this link is invalid" instead of a silent Welcome card).
+ */
+export function parseResetHash(hash) {
+  const raw = String(hash ?? "").replace(/^#/, "");
+  const cut = raw.indexOf("?");
+  const route = cut === -1 ? raw : raw.slice(0, cut);
+  if (route !== RESET_ROUTE) return null;
+  const params = new URLSearchParams(cut === -1 ? "" : raw.slice(cut + 1));
+  const token = String(params.get("token") ?? "").trim();
+  const email = normalizeEmail(params.get("email"));
+  if (!/^[A-Za-z0-9_-]{20,200}$/.test(token) || validateEmail(email)) return { email: "", token: "", invalid: true };
+  return { email, token };
+}
+
+/** Same as parseResetHash but for a full URL (the dev helper receives the whole link). */
+export function parseResetLink(link) {
+  try { return parseResetHash(new URL(String(link)).hash); } catch { return null; }
+}
+
+/** Dev helper for a forgot-password result: `{ link, text }` when the API echoed the link, else a console hint. */
+export function devLinkHelp(result) {
+  if (!result || result.delivery !== "console") return null;
+  const link = parseResetLink(result.dev_reset_link) && !parseResetLink(result.dev_reset_link).invalid ? String(result.dev_reset_link) : "";
+  return {
+    link,
+    text: link
+      ? "Local dev: no email provider is configured, so the API returned the reset link for you. If this email has no account, no link is generated."
+      : "Local dev: no email provider is configured. Find the reset link in the terminal running the API (set VELTRIX_ENV=development to show it here).",
   };
 }

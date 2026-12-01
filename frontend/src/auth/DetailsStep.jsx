@@ -7,7 +7,7 @@ import {
 } from "./authLogic.js";
 import { useAuth } from "./authContext.js";
 
-/** Step 3a: name, email and password. The server starts the e-mail OTP and rejects an email that already has an account. */
+/** Sign-up step 1 of 2: name, email and password. The server rejects an email that already has an account, otherwise it e-mails a 6-digit code. */
 export default function DetailsStep({ go, signup, onStarted, notice = "" }) {
   const { api } = useAuth();
   const [name, setName] = useState(signup.name || "");
@@ -27,12 +27,11 @@ export default function DetailsStep({ go, signup, onStarted, notice = "" }) {
     if (next.name || next.email || next.password) return;
     setBusy(true);
     try {
-      const result = await api.startSignup({ phoneToken: signup.phoneToken, name: name.trim(), email: normalizeEmail(email), password });
+      const result = await api.startSignup({ name: name.trim(), email: normalizeEmail(email), password });
       onStarted({ name: name.trim(), email: result.email || normalizeEmail(email), result });
       return;
     } catch (error) {
       if (error.code === "email_exists") { setExists(true); setErrors({ email: error.message || "An account with this email already exists." }); }
-      else if (error.code === "phone_not_verified") go(SCREENS.PHONE, { notice: error.message });
       else if (error.code === "weak_password") setErrors({ password: error.message });
       else if (error.code === "invalid_email") setErrors({ email: error.message });
       else setFailure(authErrorMessage(error));
@@ -41,9 +40,10 @@ export default function DetailsStep({ go, signup, onStarted, notice = "" }) {
   }
 
   return (
-    <AuthShell screen={SCREENS.DETAILS} title="Create your account" step={{ current: 3, total: 3, label: "Your details" }}
-      subtitle={`Mobile verified (${signup.phone}). Now add your details — we'll email a code to confirm your address.`}
-      onBack={() => go(SCREENS.PHONE)} backLabel="Change mobile">
+    <AuthShell screen={SCREENS.DETAILS} title="Create your account" step={{ current: 1, total: 2, label: "Your details" }}
+      subtitle="Add your details and we'll email a 6-digit code to confirm your address."
+      onBack={() => go(SCREENS.WELCOME)}
+      footer={<p>Already have an account? <button type="button" className="vxAuth__link" onClick={() => go(SCREENS.LOGIN, { email: normalizeEmail(email) })}>Sign in</button></p>}>
       <form className="vxAuth__form" onSubmit={submit} noValidate>
         <AuthNotice tone="info">{notice}</AuthNotice>
         <AuthNotice tone="error">{failure}</AuthNotice>

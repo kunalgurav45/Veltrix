@@ -195,37 +195,33 @@ class DevOtpRulesTests(unittest.TestCase):
             config = AuthConfig.from_env({"VELTRIX_ENV": "production", "VELTRIX_AUTH_EXPOSE_OTP": "1"})
         self.assertFalse(config.expose_otp)
 
-    def test_echo_requires_console_delivery_for_that_channel(self):
-        class LiveEmailOnly(RoutedDelivery):
+    def test_echo_requires_console_delivery(self):
+        class LiveEmail(RoutedDelivery):
             def __init__(self):
-                self.mode = "partial"
+                self.mode = "live"
 
-            def channel_mode(self, channel):
-                return "live" if channel == "email" else "console"
+            def channel_mode(self, channel="email"):
+                return "live"
 
             def send_email(self, *args):
                 pass
 
-            def send_sms(self, *args):
-                pass
-
         service = AuthService(config=AuthConfig(db_path=":memory:", scrypt_n=2 ** 4, expose_otp=True),
-                              delivery=LiveEmailOnly(), store=MemoryAuthStore())
+                              delivery=LiveEmail(), store=MemoryAuthStore())
         self.addCleanup(service.close)
-        sms = service.send_phone_otp(service_suite.PHONE)
-        self.assertEqual(sms["delivery"], "console")
-        self.assertIn("dev_otp", sms)  # SMS is console-only here, so the helper may show the code
-        service.verify_phone_otp(service_suite.PHONE, sms["dev_otp"])  # and the echoed code really works
-        service.store.create_user("live@example.com", "Live", None, "x", 1)
-        reset = service.request_password_reset("live@example.com")
+        started = service.start_signup("Live User", "live@example.com", service_suite.PASSWORD)
+        self.assertEqual(started["delivery"], "live")
+        self.assertNotIn("dev_otp", started)  # a real e-mail provider is configured: never echo the code
+        service.store.create_user("live2@example.com", "Live", None, "x", 1)
+        reset = service.request_password_reset("live2@example.com")
         self.assertEqual(reset["delivery"], "live")
-        self.assertNotIn("dev_otp", reset)  # a real e-mail provider is configured: never echo
+        self.assertNotIn("dev_reset_link", reset)  # ...nor the reset link
 
     def test_reset_for_unknown_email_never_echoes_a_code(self):
         service = AuthService(config=AuthConfig(db_path=":memory:", scrypt_n=2 ** 4, expose_otp=True),
                               delivery=MemoryDelivery(), store=MemoryAuthStore())
         self.addCleanup(service.close)
-        self.assertNotIn("dev_otp", service.request_password_reset("ghost@example.com"))
+        self.assertNotIn("dev_reset_link", service.request_password_reset("ghost@example.com"))
 
 
 # Re-run the entire auth-service suite on the in-memory store.

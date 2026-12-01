@@ -13,9 +13,12 @@ Security model
   sign-ups cannot both win. Signing in again with the same account is always allowed.
 - Passwords: scrypt with a per-password random salt (parameters are stored with
   the hash, so they can be raised later without breaking old hashes).
-- OTPs: 6 random digits from ``secrets``; only an HMAC of the code is stored;
-  time-limited, single use, limited wrong attempts, resend cooldown and an
-  hourly send cap per destination.
+- Sign-up is e-mail only: name + e-mail + password, then a 6-digit e-mail OTP creates the account.
+  OTPs are 6 random digits from ``secrets``; only an HMAC of the code is stored; time-limited,
+  single use, limited wrong attempts, resend cooldown and an hourly send cap per destination.
+- Forgot password: an e-mailed link carrying a 256-bit random token (only its HMAC is stored,
+  single use, time-limited, same cooldown / hourly cap). The token travels in the URL *fragment*, so it
+  is never sent to a server or leaked through Referer headers.
 - Sessions: 256-bit random token in an HttpOnly cookie; only its SHA-256 is
   stored, so a leaked database cannot be replayed. Logout and password reset
   revoke sessions server-side.
@@ -38,10 +41,10 @@ import time
 from dataclasses import dataclass, field
 from email.message import EmailMessage
 from typing import Callable, Optional
-from urllib import error as urlerror
 from urllib import parse as urlparse
-from urllib import request as urlrequest
 
+from auth_emails import render_reset_email, render_signup_email
+from auth_env import load_env_file
 from auth_store import (  # noqa: E402  (kept after the stdlib block on purpose)
     DEFAULT_DB_PATH, AuthStore, AuthStoreConfigError, DuplicateEmailError, build_store, describe_database_url,
     resolve_database_url,
@@ -50,8 +53,6 @@ from auth_store import (  # noqa: E402  (kept after the stdlib block on purpose)
 log = logging.getLogger("veltrix.auth")
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?\.[A-Za-z]{2,}$")
-INDIA_MOBILE = re.compile(r"^\+91[6-9]\d{9}$")
-E164 = re.compile(r"^\+[1-9]\d{7,14}$")
 
 
 class AuthError(Exception):
@@ -69,21 +70,21 @@ class AuthError(Exception):
 class AuthConfig:
     db_path: str = DEFAULT_DB_PATH    # legacy SQLite file path (used when database_url is empty)
     database_url: str = ""            # e.g. sqlite:///data/auth.db, postgresql://... (see auth_store.py)
-    email_otp_ttl: int = 600          # seconds an e-mail code stays valid
-    phone_otp_ttl: int = 300          # seconds a mobile code stays valid
+    email_otp_ttl: int = 600          # seconds a sign-up e-mail code stays valid
+    reset_link_ttl: int = 1800        # seconds a password-reset link stays valid
     otp_length: int = 6
     max_otp_attempts: int = 5
     resend_cooldown: int = 30         # minimum seconds between sends to one destination
     max_sends_per_hour: int = 5
     session_ttl: int = 7 * 24 * 3600
-    phone_token_ttl: int = 900        # verified-mobile token must be used within 15 min
     pending_ttl: int = 1800           # half-finished sign-up is discarded after 30 min
     login_max_failures: int = 5
     login_lock_seconds: int = 900
     scrypt_n: int = 2 ** 14
     cookie_secure: bool = False
     cookie_samesite: str = "lax"
-    expose_otp: bool = False          # DEV ONLY: echo the OTP in API responses (console delivery only)
+    expose_otp: bool = False          # DEV ONLY: echo the OTP / reset link in API responses (console delivery only)
+    app_url: str = "http://localhost:5173"  # public URL of the web app; reset links point here
 
     @property
     def store_url(self) -> str:
@@ -103,6 +104,7 @@ class AuthConfig:
             cookie_secure=env.get("VELTRIX_AUTH_COOKIE_SECURE", "0") == "1",
             cookie_samesite=env.get("VELTRIX_AUTH_COOKIE_SAMESITE", "lax").lower(),
             expose_otp=wants_echo and not production,
+            app_url=(env.get("VELTRIX_APP_URL") or "http://localhost:5173").strip().rstrip("/"),
         )
 
 
@@ -117,19 +119,6 @@ def validate_email(value: str) -> str:
     if not email or len(email) > 254 or not EMAIL_PATTERN.fullmatch(email) or ".." in email:
         raise AuthError(400, "invalid_email", "Enter a valid email address.")
     return email
-
-
-def normalize_phone(value: str) -> str:
-    compact = re.sub(r"[\s\-().]", "", value or "")
-    if compact.startswith("00"):
-        compact = "+" + compact[2:]
-    if compact.startswith("+91"):
-        if not INDIA_MOBILE.fullmatch(compact):
-            raise AuthError(400, "invalid_phone", "Enter a valid 10-digit Indian mobile number.")
-        return compact
-    if not E164.fullmatch(compact):
-        raise AuthError(400, "invalid_phone", "Enter a valid mobile number with country code, e.g. +91 98765 43210.")
-    return compact
 
 
 def validate_name(value: str) -> str:
@@ -176,14 +165,11 @@ def verify_password(password: str, stored: str) -> bool:
 # --------------------------------------------------------------------------- delivery
 
 class Delivery:
-    """Sends OTP messages. Subclass or swap for a real provider in production."""
+    """Sends e-mail. Subclass or swap for another provider if SMTP is not an option."""
 
     mode = "console"
 
-    def send_email(self, to: str, subject: str, text: str) -> None:  # pragma: no cover - interface
-        raise NotImplementedError
-
-    def send_sms(self, to: str, text: str) -> None:  # pragma: no cover - interface
+    def send_email(self, to: str, subject: str, text: str, html: Optional[str] = None) -> None:  # pragma: no cover - interface
         raise NotImplementedError
 
 
@@ -196,15 +182,10 @@ class MemoryDelivery(Delivery):
         self.outbox: list[dict] = []
         self.fail = False
 
-    def send_email(self, to, subject, text):
+    def send_email(self, to, subject, text, html=None):
         if self.fail:
             raise RuntimeError("simulated delivery failure")
-        self.outbox.append({"channel": "email", "to": to, "subject": subject, "text": text})
-
-    def send_sms(self, to, text):
-        if self.fail:
-            raise RuntimeError("simulated delivery failure")
-        self.outbox.append({"channel": "sms", "to": to, "text": text})
+        self.outbox.append({"channel": "email", "to": to, "subject": subject, "text": text, "html": html})
 
     def last_code(self, to: str) -> str:
         for message in reversed(self.outbox):
@@ -214,48 +195,57 @@ class MemoryDelivery(Delivery):
                     return match.group(1)
         raise LookupError(f"no message to {to}")
 
+    def last_link(self, to: str) -> str:
+        for message in reversed(self.outbox):
+            if message["to"] == to:
+                match = re.search(r"https?://\S+", message["text"])
+                if match:
+                    return match.group(0)
+        raise LookupError(f"no link sent to {to}")
+
 
 class ConsoleDelivery(Delivery):
     """Local development fallback: prints the message to the API server console.
 
-    This is NOT delivery. Configure SMTP / Twilio (see README) for real sends.
+    This is NOT delivery. Set the VELTRIX_SMTP_* variables (see backend/.env.example) for real sends.
     """
 
     mode = "console"
 
-    def send_email(self, to, subject, text):
+    def send_email(self, to, subject, text, html=None):
         print(f"\n[Veltrix auth · DEV e-mail to {to}] {subject}\n{text}\n", flush=True)
 
-    def send_sms(self, to, text):
-        print(f"\n[Veltrix auth · DEV SMS to {to}]\n{text}\n", flush=True)
 
+class SmtpDelivery(Delivery):
+    """E-mail through any SMTP server (Gmail with an App Password, Brevo, Resend, SendGrid, Mailgun, SES...).
 
-class SmtpTwilioDelivery(Delivery):
-    """E-mail through any SMTP server; SMS through Twilio's REST API (stdlib only)."""
+    Configure with VELTRIX_SMTP_HOST / _PORT / _USER / _PASSWORD / _FROM / _SECURITY. Standard library only.
+    """
 
     mode = "live"
 
     def __init__(self, env=None):
         env = env if env is not None else os.environ
-        self.host = env.get("VELTRIX_SMTP_HOST", "")
-        self.port = int(env.get("VELTRIX_SMTP_PORT", "587"))
-        self.user = env.get("VELTRIX_SMTP_USER", "")
-        self.password = env.get("VELTRIX_SMTP_PASSWORD", "")
-        self.sender = env.get("VELTRIX_SMTP_FROM", self.user)
-        self.security = env.get("VELTRIX_SMTP_SECURITY", "starttls").lower()  # starttls | ssl | none
-        self.twilio_sid = env.get("VELTRIX_TWILIO_SID", "")
-        self.twilio_token = env.get("VELTRIX_TWILIO_TOKEN", "")
-        self.twilio_from = env.get("VELTRIX_TWILIO_FROM", "")
+        self.host = (env.get("VELTRIX_SMTP_HOST") or "").strip()
+        self.user = (env.get("VELTRIX_SMTP_USER") or "").strip()
+        password = env.get("VELTRIX_SMTP_PASSWORD") or ""
+        if self.host.lower() == "smtp.gmail.com":
+            password = re.sub(r"\s+", "", password)  # Google shows App Passwords as "abcd efgh ijkl mnop"
+        self.password = password
+        self.sender = (env.get("VELTRIX_SMTP_FROM") or self.user).strip()
+        security = (env.get("VELTRIX_SMTP_SECURITY") or "").strip().lower()
+        try:
+            self.port = int(env.get("VELTRIX_SMTP_PORT") or (465 if security == "ssl" else 587))
+        except ValueError:
+            self.port = 587
+        # 465 is implicit TLS, everything else defaults to STARTTLS; "none" is for a local relay only.
+        self.security = security if security in ("starttls", "ssl", "none") else ("ssl" if self.port == 465 else "starttls")
 
     @property
     def email_configured(self) -> bool:
         return bool(self.host and self.sender)
 
-    @property
-    def sms_configured(self) -> bool:
-        return bool(self.twilio_sid and self.twilio_token and self.twilio_from)
-
-    def send_email(self, to, subject, text):
+    def send_email(self, to, subject, text, html=None):
         if not self.email_configured:
             raise RuntimeError("SMTP is not configured")
         message = EmailMessage()
@@ -263,6 +253,8 @@ class SmtpTwilioDelivery(Delivery):
         message["To"] = to
         message["Subject"] = subject
         message.set_content(text)
+        if html:
+            message.add_alternative(html, subtype="html")
         context = ssl.create_default_context()
         if self.security == "ssl":
             server = smtplib.SMTP_SSL(self.host, self.port, timeout=15, context=context)
@@ -275,49 +267,30 @@ class SmtpTwilioDelivery(Delivery):
                 server.login(self.user, self.password)
             server.send_message(message)
 
-    def send_sms(self, to, text):
-        if not self.sms_configured:
-            raise RuntimeError("Twilio is not configured")
-        url = f"https://api.twilio.com/2010-04-01/Accounts/{self.twilio_sid}/Messages.json"
-        data = urlparse.urlencode({"To": to, "From": self.twilio_from, "Body": text}).encode()
-        manager = urlrequest.HTTPPasswordMgrWithDefaultRealm()
-        manager.add_password(None, url, self.twilio_sid, self.twilio_token)
-        opener = urlrequest.build_opener(urlrequest.HTTPBasicAuthHandler(manager))
-        try:
-            opener.open(urlrequest.Request(url, data=data), timeout=15).read()
-        except urlerror.URLError as exc:
-            raise RuntimeError(f"Twilio request failed: {exc}") from exc
-
 
 class RoutedDelivery(Delivery):
-    """Uses live providers where configured and the console fallback otherwise."""
+    """Sends through SMTP when it is configured and falls back to the console otherwise (local dev)."""
 
     def __init__(self, env=None):
-        self.live = SmtpTwilioDelivery(env)
+        self.live = SmtpDelivery(env)
         self.console = ConsoleDelivery()
-        self.mode = "live" if (self.live.email_configured and self.live.sms_configured) else (
-            "partial" if (self.live.email_configured or self.live.sms_configured) else "console")
+        self.mode = "live" if self.live.email_configured else "console"
 
-    def send_email(self, to, subject, text):
-        (self.live if self.live.email_configured else self.console).send_email(to, subject, text)
+    def send_email(self, to, subject, text, html=None):
+        (self.live if self.live.email_configured else self.console).send_email(to, subject, text, html)
 
-    def send_sms(self, to, text):
-        (self.live if self.live.sms_configured else self.console).send_sms(to, text)
-
-    def channel_mode(self, channel: str) -> str:
-        configured = self.live.email_configured if channel == "email" else self.live.sms_configured
-        return "live" if configured else "console"
+    def channel_mode(self, channel: str = "email") -> str:
+        return "live" if self.live.email_configured else "console"
 
 
-def channel_mode(delivery: Delivery, channel: str) -> str:
+def channel_mode(delivery: Delivery, channel: str = "email") -> str:
     return delivery.channel_mode(channel) if isinstance(delivery, RoutedDelivery) else delivery.mode
 
 
 # --------------------------------------------------------------------------- service
 
-PURPOSE_PHONE = "signup_phone"
 PURPOSE_SIGNUP = "signup_email"
-PURPOSE_RESET = "password_reset"
+PURPOSE_RESET = "password_reset_link"
 
 
 def _sha256(value: str) -> str:
@@ -365,8 +338,9 @@ class AuthService:
         return {"id": row["id"], "name": row["name"], "email": row["email"]}
 
     # ---- OTP engine
-    def _issue_otp(self, purpose: str, subject: str, ttl: int) -> str:
-        """Create (or replace) the active OTP for a destination, enforcing cooldown and hourly cap."""
+    def _issue_otp(self, purpose: str, subject: str, ttl: int, secret: Optional[str] = None) -> str:
+        """Create (or replace) the active OTP (or, with ``secret``, link token) for a destination,
+        enforcing the resend cooldown and the hourly cap. Returns the plaintext value to e-mail."""
         now = self._now()
         existing = self.store.get_otp(purpose, subject)
         if existing and now - existing["created_at"] < self.config.resend_cooldown:
@@ -376,7 +350,7 @@ class AuthService:
         if sent >= self.config.max_sends_per_hour:
             wait = max(1, 3600 - (now - first))
             raise AuthError(429, "send_limit", "Too many codes requested. Please try again later.", retry_after=wait)
-        code = "".join(secrets.choice("0123456789") for _ in range(self.config.otp_length))
+        code = secret or "".join(secrets.choice("0123456789") for _ in range(self.config.otp_length))
         with self.store.transaction():
             self.store.put_otp(purpose, subject, self._digest(purpose, subject, code), now + ttl, now)
             self.store.record_otp_send(purpose, subject, now)
@@ -407,6 +381,20 @@ class AuthService:
             raise AuthError(400, "otp_wrong", f"Incorrect code. {left} attempt{'s' if left != 1 else ''} left.")
         self._revoke_otp(purpose, subject)
 
+    def _check_reset_token(self, email: str, token: str, consume: bool) -> None:
+        """Verify an e-mailed reset token. Tokens are 256-bit random, so wrong guesses are not counted
+        (counting would let a stranger burn a victim's link); comparison is constant time."""
+        token = (token or "").strip()
+        row = self.store.get_otp(PURPOSE_RESET, email)
+        valid = bool(row) and row["expires_at"] >= self._now() and 20 <= len(token) <= 200 and hmac.compare_digest(
+            self._digest(PURPOSE_RESET, email, token), row["code_hash"])
+        if not valid:
+            if row and row["expires_at"] < self._now():
+                self._revoke_otp(PURPOSE_RESET, email)
+            raise AuthError(400, "reset_link_invalid", "This reset link is invalid or has expired. Request a new one.")
+        if consume:
+            self._revoke_otp(PURPOSE_RESET, email)
+
     def _dispatch(self, purpose: str, subject: str, send: Callable[[], None]) -> None:
         try:
             send()
@@ -415,60 +403,37 @@ class AuthService:
             self._revoke_otp(purpose, subject)
             raise AuthError(503, "delivery_failed", "We couldn't send the code right now. Please try again shortly.")
 
-    def _dev_echo(self, channel: str) -> bool:
-        """The OTP may only be echoed in API responses in dev mode AND when this channel is console-only
+    def _dev_echo(self) -> bool:
+        """Codes / links may only be echoed in API responses in dev mode AND when e-mail is console-only
         (nothing real is being sent). A configured live provider never echoes."""
-        return bool(self.config.expose_otp and channel_mode(self.delivery, channel) != "live")
+        return bool(self.config.expose_otp and channel_mode(self.delivery, "email") != "live")
 
-    def _send_result(self, code: str, ttl: int, channel: str) -> dict:
-        mode = channel_mode(self.delivery, "sms" if channel == "sms" else "email")
-        result = {"sent": True, "expires_in": ttl, "resend_in": self.config.resend_cooldown, "delivery": mode}
-        if self._dev_echo("sms" if channel == "sms" else "email"):
+    def _send_result(self, code: str, ttl: int) -> dict:
+        result = {"sent": True, "expires_in": ttl, "resend_in": self.config.resend_cooldown,
+                  "delivery": channel_mode(self.delivery, "email")}
+        if self._dev_echo():
             result["dev_otp"] = code
         return result
 
-    # ---- sign-up step 2: mobile OTP
-    def send_phone_otp(self, phone: str) -> dict:
-        phone = normalize_phone(phone)
-        with self._lock:
-            self._purge()
-            code = self._issue_otp(PURPOSE_PHONE, phone, self.config.phone_otp_ttl)
-            minutes = self.config.phone_otp_ttl // 60
-            self._dispatch(PURPOSE_PHONE, phone, lambda: self.delivery.send_sms(
-                phone, f"Your Veltrix verification code is {code}. It expires in {minutes} minutes. Do not share it."))
-            return self._send_result(code, self.config.phone_otp_ttl, "sms")
+    def _signup_mail(self, email: str, name: str, code: str) -> Callable[[], None]:
+        subject, text, html = render_signup_email(name, code, self.config.email_otp_ttl // 60)
+        return lambda: self.delivery.send_email(email, subject, text, html)
 
-    def verify_phone_otp(self, phone: str, code: str) -> dict:
-        phone = normalize_phone(phone)
-        with self._lock:
-            self._purge()
-            self._check_otp(PURPOSE_PHONE, phone, code)
-            token = secrets.token_urlsafe(32)
-            self.store.put_phone_verification(_sha256(token), phone, self._now() + self.config.phone_token_ttl)
-            return {"verified": True, "phone_token": token, "phone": phone}
-
-    # ---- sign-up step 3: details + e-mail OTP
-    def start_signup(self, phone_token: str, name: str, email: str, password: str) -> dict:
+    # ---- sign-up: name + e-mail + password, then a 6-digit e-mail OTP creates the account
+    def start_signup(self, name: str, email: str, password: str) -> dict:
         name = validate_name(name)
         email = validate_email(email)
         validate_password(password, email)
         password_hash = hash_password(password, n=self.config.scrypt_n)  # slow; keep outside the lock
         with self._lock:
             self._purge()
-            verified = self.store.get_phone_verification(_sha256(phone_token or ""), self._now())
-            if not verified:
-                raise AuthError(400, "phone_not_verified", "Your mobile verification expired. Please verify your number again.")
             if self.store.get_user_by_email(email):
                 raise AuthError(409, "email_exists",
                                 "An account with this email already exists. Sign in instead, or use Forgot password.")
             code = self._issue_otp(PURPOSE_SIGNUP, email, self.config.email_otp_ttl)
-            self.store.put_pending_signup(email, name, verified["phone"], password_hash, self._now() + self.config.pending_ttl)
-            minutes = self.config.email_otp_ttl // 60
-            self._dispatch(PURPOSE_SIGNUP, email, lambda: self.delivery.send_email(
-                email, "Your Veltrix verification code",
-                f"Hi {name},\n\nYour Veltrix verification code is {code}.\nIt expires in {minutes} minutes.\n\n"
-                "If you didn't try to create a Veltrix account, you can ignore this email."))
-            return {**self._send_result(code, self.config.email_otp_ttl, "email"), "email": email}
+            self.store.put_pending_signup(email, name, "", password_hash, self._now() + self.config.pending_ttl)
+            self._dispatch(PURPOSE_SIGNUP, email, self._signup_mail(email, name, code))
+            return {**self._send_result(code, self.config.email_otp_ttl), "email": email}
 
     def resend_signup_otp(self, email: str) -> dict:
         email = validate_email(email)
@@ -478,11 +443,8 @@ class AuthService:
             if not pending:
                 raise AuthError(400, "no_pending_signup", "Your sign-up session expired. Please start again.")
             code = self._issue_otp(PURPOSE_SIGNUP, email, self.config.email_otp_ttl)
-            minutes = self.config.email_otp_ttl // 60
-            self._dispatch(PURPOSE_SIGNUP, email, lambda: self.delivery.send_email(
-                email, "Your Veltrix verification code",
-                f"Hi {pending['name']},\n\nYour Veltrix verification code is {code}.\nIt expires in {minutes} minutes."))
-            return {**self._send_result(code, self.config.email_otp_ttl, "email"), "email": email}
+            self._dispatch(PURPOSE_SIGNUP, email, self._signup_mail(email, pending["name"], code))
+            return {**self._send_result(code, self.config.email_otp_ttl), "email": email}
 
     def verify_signup(self, email: str, code: str) -> tuple[dict, str]:
         email = validate_email(email)
@@ -494,9 +456,8 @@ class AuthService:
             self._check_otp(PURPOSE_SIGNUP, email, code)
             try:
                 with self.store.transaction():
-                    user = self.store.create_user(email, pending["name"], pending["phone"], pending["password_hash"], self._now())
+                    user = self.store.create_user(email, pending["name"], None, pending["password_hash"], self._now())
                     self.store.delete_pending_signup(email)
-                    self.store.delete_phone_verifications(pending["phone"])
                     token = self._create_session(user["id"])
             except DuplicateEmailError:
                 raise AuthError(409, "email_exists",
@@ -552,11 +513,17 @@ class AuthService:
                 token = self._create_session(user["id"])
             return self.public_user(user), token
 
-    # ---- forgot password
+    # ---- forgot password: e-mailed link -> New Password screen
+    def reset_link(self, email: str, token: str) -> str:
+        """The URL e-mailed to the user. The token sits in the fragment, so it is never sent to any server."""
+        query = urlparse.urlencode({"token": token, "email": email})
+        return f"{self.config.app_url}/#reset-password?{query}"
+
     def request_password_reset(self, email: str) -> dict:
         """Always answers the same way so the endpoint cannot be used to discover registered emails."""
         email = validate_email(email)
-        generic = {"sent": True, "expires_in": self.config.email_otp_ttl, "resend_in": self.config.resend_cooldown,
+        ttl = self.config.reset_link_ttl
+        generic = {"sent": True, "expires_in": ttl, "resend_in": self.config.resend_cooldown,
                    "delivery": channel_mode(self.delivery, "email")}
         with self._lock:
             self._purge()
@@ -564,27 +531,27 @@ class AuthService:
             if not user:
                 return generic
             try:
-                code = self._issue_otp(PURPOSE_RESET, email, self.config.email_otp_ttl)
+                token = self._issue_otp(PURPOSE_RESET, email, ttl, secret=secrets.token_urlsafe(32))
             except AuthError as err:
                 if err.code in ("cooldown", "send_limit"):
                     return generic
                 raise
-            minutes = self.config.email_otp_ttl // 60
-            try:
-                self.delivery.send_email(
-                    email, "Reset your Veltrix password",
-                    f"Hi {user['name']},\n\nUse this code to reset your Veltrix password: {code}\n"
-                    f"It expires in {minutes} minutes and works once.\n\n"
-                    "If you didn't ask for this, ignore this email; your password has not changed.")
-            except Exception:  # noqa: BLE001
-                log.exception("Password reset delivery failed")
-                self._revoke_otp(PURPOSE_RESET, email)
-                raise AuthError(503, "delivery_failed", "We couldn't send the code right now. Please try again shortly.")
-            if self._dev_echo("email"):
-                return {**generic, "dev_otp": code}
+            link = self.reset_link(email, token)
+            subject, text, html = render_reset_email(user["name"], link, ttl // 60)
+            self._dispatch(PURPOSE_RESET, email, lambda: self.delivery.send_email(email, subject, text, html))
+            if self._dev_echo():
+                return {**generic, "dev_reset_link": link}
             return generic
 
-    def reset_password(self, email: str, code: str, new_password: str) -> dict:
+    def check_reset_link(self, email: str, token: str) -> dict:
+        """Lets the New Password screen say 'expired' up front. Does not consume the token."""
+        email = validate_email(email)
+        with self._lock:
+            self._purge()
+            self._check_reset_token(email, token, consume=False)
+            return {"valid": True}
+
+    def reset_password(self, email: str, token: str, new_password: str) -> dict:
         email = validate_email(email)
         validate_password(new_password, email)
         new_hash = hash_password(new_password, n=self.config.scrypt_n)
@@ -592,11 +559,11 @@ class AuthService:
             self._purge()
             user = self.store.get_user_by_email(email)
             if not user:
-                # Same message as a wrong code: no account discovery.
-                raise AuthError(400, "otp_invalid", "That code is invalid or has expired. Request a new one.")
-            self._check_otp(PURPOSE_RESET, email, code)
+                # Same message as a bad token: no account discovery.
+                raise AuthError(400, "reset_link_invalid", "This reset link is invalid or has expired. Request a new one.")
+            self._check_reset_token(email, token, consume=True)
             with self.store.transaction():
-                self.store.update_password_hash(user["id"], new_hash)
+                self.store.update_password_hash(user["id"], new_hash)  # overwrites the stored hash
                 self.store.delete_user_sessions(user["id"])  # sign out everywhere
                 self.store.delete_login_failure(email)
             return {"reset": True}
@@ -607,7 +574,12 @@ class AuthService:
 
 
 def build_default_service() -> AuthService:
+    load_env_file()  # optional backend/.env; real environment variables always win
     config = AuthConfig.from_env()
     store = build_store(config.store_url)  # raises AuthStoreConfigError with a clear message when unusable
     log.info("Auth storage: %s (%s)", store.name, describe_database_url(config.store_url))
-    return AuthService(config=config, delivery=RoutedDelivery(), store=store)
+    delivery = RoutedDelivery()
+    if delivery.mode == "console":
+        log.warning("No SMTP configured (VELTRIX_SMTP_HOST / VELTRIX_SMTP_FROM): sign-up codes and reset links are "
+                    "printed to this console. Fine for local development, not for production.")
+    return AuthService(config=config, delivery=delivery, store=store)

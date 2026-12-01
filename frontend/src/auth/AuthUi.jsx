@@ -15,13 +15,13 @@ export function AuthNotice({ tone = "info", children }) {
   return <div className={`vxAuth__notice vxAuth__notice--${tone}`} role={tone === "error" ? "alert" : "status"}>{children}</div>;
 }
 
-/** "Resend code in 0:27" -> "Resend code" once the countdown reaches zero. */
-export function ResendRow({ seconds, busy, onResend }) {
+/** "Resend code in 0:27" -> "Resend code" once the countdown reaches zero (`noun` = "link" for the reset e-mail). */
+export function ResendRow({ seconds, busy, onResend, noun = "code" }) {
   return (
     <p className="vxAuth__resend">
       {seconds > 0
-        ? <span aria-live="polite">Resend code in <strong>{formatCountdown(seconds)}</strong></span>
-        : <button type="button" className="vxAuth__link" onClick={onResend} disabled={busy}>Resend code</button>}
+        ? <span aria-live="polite">Resend {noun} in <strong>{formatCountdown(seconds)}</strong></span>
+        : <button type="button" className="vxAuth__link" onClick={onResend} disabled={busy}>Resend {noun}</button>}
     </p>
   );
 }
@@ -40,6 +40,23 @@ export function DevOtpHint({ help, onUse }) {
         <div className="vxAuth__devCode">
           <code aria-label="Development one-time code">{help.code}</code>
           <button type="button" className="vxAuth__link" onClick={() => onUse(help.code)}>Fill code</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Developer-only helper under "check your email": when no provider is configured, one tap opens the reset link. */
+export function DevLinkHint({ help, onOpen }) {
+  if (PRODUCTION_BUILD || !help) return null;
+  return (
+    <div className="vxAuth__dev" role="note" data-testid="dev-link-hint">
+      <span className="vxAuth__devTag">DEV</span>
+      <p className="vxAuth__devText">{help.text}</p>
+      {help.link && (
+        <div className="vxAuth__devCode">
+          <code aria-label="Development reset link" className="vxAuth__devLink">{help.link}</code>
+          <button type="button" className="vxAuth__link" onClick={() => onOpen(help.link)}>Open link</button>
         </div>
       )}
     </div>

@@ -44,16 +44,7 @@ def set_service(service: Optional[AuthService]) -> None:
 
 # ----- request bodies (length caps stop oversized payloads before any hashing)
 
-class PhoneBody(BaseModel):
-    phone: str = Field(max_length=32)
-
-
-class PhoneVerifyBody(PhoneBody):
-    otp: str = Field(max_length=12)
-
-
 class SignupStartBody(BaseModel):
-    phone_token: str = Field(max_length=200)
     name: str = Field(max_length=120)
     email: str = Field(max_length=320)
     password: str = Field(max_length=256)
@@ -71,7 +62,11 @@ class LoginBody(EmailBody):
     password: str = Field(max_length=256)
 
 
-class ResetBody(EmailOtpBody):
+class ResetLinkBody(EmailBody):
+    token: str = Field(max_length=200)
+
+
+class ResetBody(ResetLinkBody):
     new_password: str = Field(max_length=256)
 
 
@@ -118,24 +113,12 @@ def _no_store(payload: dict, status_code: int = 200) -> JSONResponse:
     return JSONResponse(payload, status_code=status_code, headers={"Cache-Control": "no-store"})
 
 
-# ----- sign-up: mobile OTP -> details + e-mail OTP
-
-@router.post("/signup/phone/send")
-@_guarded
-def signup_phone_send(body: PhoneBody):
-    return _no_store(get_service().send_phone_otp(body.phone))
-
-
-@router.post("/signup/phone/verify")
-@_guarded
-def signup_phone_verify(body: PhoneVerifyBody):
-    return _no_store(get_service().verify_phone_otp(body.phone, body.otp))
-
+# ----- sign-up: name + e-mail + password -> 6-digit e-mail OTP
 
 @router.post("/signup/start")
 @_guarded
 def signup_start(body: SignupStartBody):
-    return _no_store(get_service().start_signup(body.phone_token, body.name, body.email, body.password))
+    return _no_store(get_service().start_signup(body.name, body.email, body.password))
 
 
 @router.post("/signup/resend")
@@ -182,7 +165,7 @@ def logout(request: Request):
     return response
 
 
-# ----- forgot password (e-mail OTP)
+# ----- forgot password (e-mailed reset link -> New Password screen)
 
 @router.post("/password/forgot")
 @_guarded
@@ -190,7 +173,13 @@ def password_forgot(body: EmailBody):
     return _no_store(get_service().request_password_reset(body.email))
 
 
+@router.post("/password/reset/check")
+@_guarded
+def password_reset_check(body: ResetLinkBody):
+    return _no_store(get_service().check_reset_link(body.email, body.token))
+
+
 @router.post("/password/reset")
 @_guarded
 def password_reset(body: ResetBody):
-    return _no_store(get_service().reset_password(body.email, body.otp, body.new_password))
+    return _no_store(get_service().reset_password(body.email, body.token, body.new_password))
