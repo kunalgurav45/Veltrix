@@ -148,10 +148,13 @@ def login(body: LoginBody):
 @router.get("/session")
 @_guarded
 def session(request: Request):
-    user = get_service().get_session(request.cookies.get(SESSION_COOKIE))
+    service = get_service()
+    token = request.cookies.get(SESSION_COOKIE)
+    user = service.get_session(token)
     if not user:
         return _no_store({"authenticated": False, "user": None})
-    return _no_store({"authenticated": True, "user": user})
+    # Re-issue the cookie so its browser-side expiry slides forward together with the server-side one.
+    return _with_session({"authenticated": True, "user": user}, token, service)
 
 
 @router.post("/logout")

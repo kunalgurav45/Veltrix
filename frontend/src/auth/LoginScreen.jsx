@@ -35,12 +35,12 @@ export default function LoginScreen({ go, email: initialEmail = "", flash = "" }
     <AuthShell screen={SCREENS.LOGIN} title="Sign in" subtitle="Welcome back. Enter your email and password to open the terminal."
       onBack={() => go(SCREENS.WELCOME)}
       footer={<p>New to Veltrix? <button type="button" className="vxAuth__link" onClick={() => go(SCREENS.DETAILS)}>Open an account</button></p>}>
-      <form className="vxAuth__form" onSubmit={submit} noValidate>
+      <form className="vxAuth__form" onSubmit={submit} noValidate autoComplete="off">
         <AuthNotice tone="success">{flash}</AuthNotice>
         <AuthNotice tone="error">{failure}</AuthNotice>
-        <AuthField label="Email" type="email" name="email" autoComplete="username" inputMode="email" placeholder="you@example.com"
+        <AuthField label="Email" type="email" name="email" autoComplete="off" inputMode="email" placeholder="you@example.com"
           value={email} onChange={(event) => setEmail(event.target.value)} error={errors.email} autoFocus={!initialEmail} />
-        <AuthField label="Password" name="password" type="password" revealable autoComplete="current-password" placeholder="Your password"
+        <AuthField label="Password" name="password" type="password" revealable autoComplete="new-password" placeholder="Your password"
           value={password} onChange={(event) => setPassword(event.target.value)} error={errors.password} autoFocus={Boolean(initialEmail)} />
         <div className="vxAuth__row">
           <button type="button" className="vxAuth__link" onClick={() => go(SCREENS.FORGOT, { email })}>Forgot password?</button>

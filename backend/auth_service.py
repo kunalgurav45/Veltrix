@@ -44,9 +44,9 @@ from typing import Callable, Optional
 from urllib import parse as urlparse
 
 from auth_emails import render_reset_email, render_signup_email
-from auth_env import load_env_file
+from auth_env import env_int, load_env_file
 from auth_store import (  # noqa: E402  (kept after the stdlib block on purpose)
-    DEFAULT_DB_PATH, AuthStore, AuthStoreConfigError, DuplicateEmailError, build_store, describe_database_url,
+    DEFAULT_DB_PATH, SESSION_TTL_SECONDS, AuthStore, AuthStoreConfigError, DuplicateEmailError, build_store, describe_database_url,
     resolve_database_url,
 )
 
@@ -76,7 +76,7 @@ class AuthConfig:
     max_otp_attempts: int = 5
     resend_cooldown: int = 30         # minimum seconds between sends to one destination
     max_sends_per_hour: int = 5
-    session_ttl: int = 7 * 24 * 3600
+    session_ttl: int = SESSION_TTL_SECONDS  # sliding: every valid session check pushes expiry this far ahead (90 days)
     pending_ttl: int = 1800           # half-finished sign-up is discarded after 30 min
     login_max_failures: int = 5
     login_lock_seconds: int = 900
@@ -101,6 +101,7 @@ class AuthConfig:
         return cls(
             db_path=env.get("VELTRIX_AUTH_DB") or DEFAULT_DB_PATH,
             database_url=resolve_database_url(env),
+            session_ttl=env_int("VELTRIX_AUTH_SESSION_DAYS", SESSION_TTL_SECONDS // 86400, env) * 86400,
             cookie_secure=env.get("VELTRIX_AUTH_COOKIE_SECURE", "0") == "1",
             cookie_samesite=env.get("VELTRIX_AUTH_COOKIE_SAMESITE", "lax").lower(),
             expose_otp=wants_echo and not production,
@@ -475,8 +476,14 @@ class AuthService:
         if not token:
             return None
         with self._lock:
-            row = self.store.get_session_user(_sha256(token), self._now())
-            return self.public_user(row) if row else None
+            now = self._now()
+            digest = _sha256(token)
+            row = self.store.get_session_user(digest, now)
+            if not row:
+                return None
+            # Sliding window: a valid check keeps the session alive; it ends only on logout / password reset.
+            self.store.touch_session(digest, now, now + self.config.session_ttl)
+            return self.public_user(row)
 
     def logout(self, token: Optional[str]) -> None:
         if not token:

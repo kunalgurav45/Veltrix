@@ -50,6 +50,12 @@ from urllib import parse as urlparse
 
 DEFAULT_DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "auth.db")
 
+# Sessions last until explicit logout (or password reset). To keep dead sessions from piling up forever,
+# each one carries a 90-day SLIDING expiry: every valid session check pushes it 90 days forward, so only a
+# session unused for 90 straight days is purged. ``touch_session`` writes at most once per refresh interval.
+SESSION_TTL_SECONDS = 90 * 24 * 3600
+SESSION_REFRESH_SECONDS = 3600
+
 
 class AuthStoreError(Exception):
     """Base class for storage failures."""
@@ -110,6 +116,12 @@ class AuthStore(ABC):
     @abstractmethod
     def get_session_user(self, token_hash: str, now: int) -> Optional[Row]:
         """The user owning an unexpired session, or None."""
+
+    def touch_session(self, token_hash: str, now: int, new_expires_at: int) -> None:
+        """Slide an UNEXPIRED session's expiry forward to ``new_expires_at`` (never backwards, never revive an
+        expired one). Implementations should skip the write when the gain is under ``SESSION_REFRESH_SECONDS``.
+        Default: no-op, so a store that does not override it simply keeps the fixed expiry it was created with."""
+        return None
 
     @abstractmethod
     def delete_session(self, token_hash: str) -> None: ...
@@ -307,6 +319,11 @@ class SqliteAuthStore(AuthStore):
             "SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash=? AND s.expires_at >= ?",
             (token_hash, now))
 
+    def touch_session(self, token_hash, now, new_expires_at):
+        self._exec(
+            "UPDATE sessions SET expires_at=? WHERE token_hash=? AND expires_at >= ? AND expires_at < ?",
+            (new_expires_at, token_hash, now, new_expires_at - SESSION_REFRESH_SECONDS))
+
     def delete_session(self, token_hash):
         self._exec("DELETE FROM sessions WHERE token_hash=?", (token_hash,))
 
@@ -454,6 +471,12 @@ class MemoryAuthStore(AuthStore):
                 return None
             user = self._users.get(session["user_id"])
             return dict(user) if user else None
+
+    def touch_session(self, token_hash, now, new_expires_at):
+        with self._lock:
+            session = self._sessions.get(token_hash)
+            if session and session["expires_at"] >= now and session["expires_at"] < new_expires_at - SESSION_REFRESH_SECONDS:
+                session["expires_at"] = new_expires_at
 
     def delete_session(self, token_hash):
         with self._lock:

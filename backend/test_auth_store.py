@@ -62,6 +62,17 @@ class StoreContractMixin:
         self.store.delete_user_sessions(user["id"])
         self.assertIsNone(self.store.get_session_user("tok2", 50))
 
+    def test_touch_session_slides_expiry_but_never_revives(self):
+        user = self.store.create_user("s@example.com", "S", None, "h", 1)
+        self.store.create_session("tok", user["id"], 10, 10_000)
+        self.store.touch_session("tok", 50, 50_000)                       # unexpired: slides forward
+        self.assertIsNotNone(self.store.get_session_user("tok", 49_999))
+        self.store.touch_session("tok", 60, 20_000)                       # never backwards
+        self.assertIsNotNone(self.store.get_session_user("tok", 49_999))
+        self.store.create_session("old", user["id"], 10, 100)
+        self.store.touch_session("old", 500, 90_000)                      # already expired: stays expired
+        self.assertIsNone(self.store.get_session_user("old", 501))
+
     def test_otp_lifecycle(self):
         self.assertIsNone(self.store.get_otp("p", "s"))
         self.store.put_otp("p", "s", "digest", 200, 100)

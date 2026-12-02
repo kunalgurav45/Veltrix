@@ -251,10 +251,23 @@ class LoginSessionTests(unittest.TestCase):
         self.service.logout(token)
         self.assertIsNone(self.service.get_session(token))
 
-    def test_session_expires(self):
+    def test_session_survives_inactivity_within_window(self):
         _, token = self.service.login("trader@example.com", PASSWORD)
-        self.clock.advance(8 * 24 * 3600)
+        self.clock.advance(60 * 24 * 3600)  # two months idle: still signed in
+        self.assertTrue(self.service.get_session(token))
+
+    def test_session_window_slides_on_valid_checks(self):
+        _, token = self.service.login("trader@example.com", PASSWORD)
+        for _ in range(4):  # 4 x 60 days = 240 days in total, never idle for 90
+            self.clock.advance(60 * 24 * 3600)
+            self.assertTrue(self.service.get_session(token))
+
+    def test_session_expires_after_90_idle_days(self):
+        _, token = self.service.login("trader@example.com", PASSWORD)
+        self.clock.advance(91 * 24 * 3600)
         self.assertIsNone(self.service.get_session(token))
+        self.clock.advance(1)
+        self.assertIsNone(self.service.get_session(token))  # an expired session is never revived
 
     def test_session_token_is_stored_hashed(self):
         _, token = self.service.login("trader@example.com", PASSWORD)

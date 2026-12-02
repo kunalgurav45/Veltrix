@@ -49,3 +49,13 @@ def load_env_file(path: Optional[str] = None, environ: Optional[MutableMapping[s
             environ[key] = value
             loaded.append(key)
     return loaded
+
+
+def env_int(name: str, default: int, environ: Optional[MutableMapping[str, str]] = None, minimum: int = 1) -> int:
+    """Read a positive integer setting (e.g. ``VELTRIX_AUTH_SESSION_DAYS``); bad or missing values give ``default``."""
+    environ = os.environ if environ is None else environ
+    try:
+        value = int(str(environ.get(name, "")).strip())
+    except ValueError:
+        return default
+    return value if value >= minimum else default
