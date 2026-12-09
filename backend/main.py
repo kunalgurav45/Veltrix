@@ -1,3 +1,5 @@
+import os
+import re
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Query
@@ -16,7 +18,6 @@ except Exception:
     LinearRegression = None
     StandardScaler = None
     Pipeline = None
-import re
 
 from cache import TTLCache
 from chart_data import (
@@ -41,33 +42,46 @@ app = FastAPI(title="Stock Prediction API")
 _market_cache = TTLCache(ttl_seconds=45, max_entries=256)
 TICKER_PATTERN = re.compile(r"^\^?[A-Z0-9][A-Z0-9.^=-]{0,19}$")
 
+
 def normalize_ticker(ticker: str) -> str:
     value = (ticker or "").strip().upper()
     if not value or not TICKER_PATTERN.fullmatch(value) or ".." in value or value.endswith("."):
         raise HTTPException(status_code=400, detail="Invalid stock symbol format")
     return value
 
+
 def fetch_history_cached(ticker: str, period: str, interval: str, auto_adjust: bool = True):
     key = f"history:{ticker}:{period}:{interval}:{int(auto_adjust)}"
+
     def fetch():
         frame = yf.Ticker(ticker).history(period=period, interval=interval, auto_adjust=auto_adjust)
         # Return a defensive copy so callers cannot mutate cached data.
         return frame.copy(deep=True) if frame is not None else pd.DataFrame()
+
     frame = _market_cache.get_or_set(key, fetch)
     return frame.copy(deep=True) if frame is not None else pd.DataFrame()
 
 
+# ---------------------------------------------------------------------------
+# CORS: allow the local React dev server AND the deployed Vercel frontend.
+# Extra origins can be added on Render via the CORS_ORIGINS env variable
+# (comma separated, plain URLs, no trailing slash, no brackets).
+# ---------------------------------------------------------------------------
+_default_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "https://veltrix-navy-xi.vercel.app",
+]
+_extra_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("CORS_ORIGINS", "").split(",")
+    if origin.strip()
+]
 
-# Allow React to communicate with Python
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
-    allow_origin_regex=(
-        r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
-    ),
+    allow_origins=_default_origins + _extra_origins,
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
