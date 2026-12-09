@@ -28,6 +28,7 @@ Security model
 
 from __future__ import annotations
 
+import requests
 import hashlib
 import hmac
 import logging
@@ -227,28 +228,60 @@ class SmtpDelivery(Delivery):
 
     def __init__(self, env=None):
         env = env if env is not None else os.environ
+        self.brevo_api_key = (env.get("BREVO_API_KEY") or "").strip()
+        self.mail_from = (env.get("MAIL_FROM") or "").strip()
         self.host = (env.get("VELTRIX_SMTP_HOST") or "").strip()
         self.user = (env.get("VELTRIX_SMTP_USER") or "").strip()
         password = env.get("VELTRIX_SMTP_PASSWORD") or ""
         if self.host.lower() == "smtp.gmail.com":
-            password = re.sub(r"\s+", "", password)  # Google shows App Passwords as "abcd efgh ijkl mnop"
+            password = re.sub(r"\s+", "", password)
         self.password = password
-        self.sender = (env.get("VELTRIX_SMTP_FROM") or self.user).strip()
+        self.sender = (env.get("VELTRIX_SMTP_FROM") or self.user or self.mail_from).strip()
         security = (env.get("VELTRIX_SMTP_SECURITY") or "").strip().lower()
         try:
             self.port = int(env.get("VELTRIX_SMTP_PORT") or (465 if security == "ssl" else 587))
         except ValueError:
             self.port = 587
-        # 465 is implicit TLS, everything else defaults to STARTTLS; "none" is for a local relay only.
         self.security = security if security in ("starttls", "ssl", "none") else ("ssl" if self.port == 465 else "starttls")
 
     @property
     def email_configured(self) -> bool:
-        return bool(self.host and self.sender)
+        return bool(self.brevo_api_key and (self.mail_from or self.sender)) or bool(self.host and self.sender)
 
     def send_email(self, to, subject, text, html=None):
         if not self.email_configured:
-            raise RuntimeError("SMTP is not configured")
+            raise RuntimeError("Email delivery is not configured")
+
+        if self.brevo_api_key:
+            raw_sender = self.mail_from or self.sender
+            sender_name = "Veltrix"
+            sender_email = raw_sender
+            if "<" in raw_sender and ">" in raw_sender:
+                sender_name = raw_sender.split("<", 1)[0].strip().strip('"') or "Veltrix"
+                sender_email = raw_sender.split("<", 1)[1].split(">", 1)[0].strip()
+
+            payload = {
+                "sender": {"email": sender_email, "name": sender_name},
+                "to": [{"email": to}],
+                "subject": subject,
+                "textContent": text,
+            }
+            if html:
+                payload["htmlContent"] = html
+
+            resp = requests.post(
+                "https://api.brevo.com/v3/smtp/email",
+                headers={
+                    "api-key": self.brevo_api_key,
+                    "content-type": "application/json",
+                    "accept": "application/json",
+                },
+                json=payload,
+                timeout=15,
+            )
+            resp.raise_for_status()
+            return
+
         message = EmailMessage()
         message["From"] = self.sender
         message["To"] = to
