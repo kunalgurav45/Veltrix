@@ -66,6 +66,16 @@ class StockApiTests(unittest.TestCase):
         self.assertEqual(len(response.json()["history"]), 79)
         self.assertEqual(response.json()["history"][-1]["volume"], 0)
 
+    def test_cors_allows_both_dev_hosts_with_credentials(self):
+        # localhost and 127.0.0.1 are different origins; both must be able to send the session cookie.
+        for origin in ("http://localhost:5173", "http://127.0.0.1:5173"):
+            with self.subTest(origin=origin):
+                response = self.client.options("/auth/session", headers={
+                    "Origin": origin, "Access-Control-Request-Method": "GET"})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.headers["access-control-allow-origin"], origin)
+                self.assertEqual(response.headers["access-control-allow-credentials"], "true")
+
 
 if __name__ == "__main__":
     unittest.main()

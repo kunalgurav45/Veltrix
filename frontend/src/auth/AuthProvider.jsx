@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AuthContext } from "./authContext.js";
-import { createAuthApi } from "./authApi.js";
+import { createAuthApi, resolveAuthBase } from "./authApi.js";
 
-const API = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+// Same-origin in dev (Vite proxies /auth to the backend) so the HttpOnly cookie is first-party and survives F5.
+const API = resolveAuthBase({ authUrl: import.meta.env.VITE_AUTH_API_URL, apiUrl: import.meta.env.VITE_API_URL });
 const api = createAuthApi({ base: API });
 const RECHECK_MS = 5 * 60 * 1000;
+// The first check after a reload may land while the API is restarting (uvicorn --reload): retry briefly
+// instead of treating a hiccup as "not signed in".
+const INITIAL_RETRY_MS = [500, 1200, 2500, 5000];
 
 /**
  * Owns the session lifecycle: checks the HttpOnly session cookie on load, again whenever the
@@ -16,9 +20,13 @@ export default function AuthProvider({ children }) {
 
   useEffect(() => {
     let active = true;
+    let initial = true; // true until the first check has a definite answer
+    let attempt = 0;
+    let retryTimer = null;
     const check = () => {
       api.session().then((data) => {
         if (!active) return;
+        initial = false;
         if (data.authenticated && data.user) setState({ status: "authenticated", user: data.user, notice: "" });
         else {
           setState((prev) => ({
@@ -28,6 +36,12 @@ export default function AuthProvider({ children }) {
         }
       }, (error) => {
         if (!active) return;
+        const transient = error.code === "network" || error.status >= 500;
+        if (initial && transient && attempt < INITIAL_RETRY_MS.length) {
+          retryTimer = setTimeout(check, INITIAL_RETRY_MS[attempt++]);
+          return;
+        }
+        initial = false;
         // A network blip must not sign anyone out; it only matters while we have no session yet.
         setState((prev) => (prev.status === "authenticated" ? prev
           : { status: "anonymous", user: null, notice: error.code === "network" ? error.message : "" }));
@@ -37,7 +51,7 @@ export default function AuthProvider({ children }) {
     check();
     document.addEventListener("visibilitychange", onVisible);
     const timer = setInterval(check, RECHECK_MS);
-    return () => { active = false; document.removeEventListener("visibilitychange", onVisible); clearInterval(timer); };
+    return () => { active = false; clearTimeout(retryTimer); document.removeEventListener("visibilitychange", onVisible); clearInterval(timer); };
   }, []);
 
   const signedIn = useCallback((user) => setState({ status: "authenticated", user, notice: "" }), []);

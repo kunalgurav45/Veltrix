@@ -7,9 +7,15 @@ import yfinance as yf
 import pandas as pd
 import numpy as np
 
-from sklearn.linear_model import LinearRegression
-from sklearn.preprocessing import StandardScaler
-from sklearn.pipeline import Pipeline
+try:
+    from sklearn.linear_model import LinearRegression
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.pipeline import Pipeline
+except Exception:
+    # sklearn/scipy DLL may be blocked by an Application Control policy; keep the server booting.
+    LinearRegression = None
+    StandardScaler = None
+    Pipeline = None
 import re
 
 from cache import TTLCache
@@ -104,7 +110,7 @@ def search_stock_symbols(
 ):
     """Search known instruments by ticker or company name; does not call Yahoo.
 
-    `category` is optional: without it the original India/US catalogue search runs unchanged. With it,
+    category is optional: without it the original India/US catalogue search runs unchanged. With it,
     crypto, commodities and global equities are included and an empty query lists featured assets.
     """
     if exchange and exchange.upper() not in {"NSE", "BSE", "US"}:
@@ -223,10 +229,10 @@ def get_intraday(
 ):
     """
     Intraday OHLCV candles for the 1D (5-minute) and 1W (15-minute) chart ranges.
-    The optional `interval` (5m, 15m or 1h) overrides the default bar size.
+    The optional interval (5m, 15m or 1h) overrides the default bar size.
 
     Data comes from Yahoo Finance and may be delayed or incomplete. Earlier
-    sessions are included before `view_start_index` purely so indicators are
+    sessions are included before view_start_index purely so indicators are
     warmed up; the chart should only display candles from that index onwards.
     """
 
@@ -392,18 +398,21 @@ def predict_stock(ticker: str, days: Annotated[int, Query(ge=1, le=30)] = 7):
 
         y = df["Close"]
 
-        model = Pipeline([
-            (
-                "scaler",
-                StandardScaler()
-            ),
-            (
-                "regression",
-                LinearRegression()
-            )
-        ])
+        model = None
 
-        model.fit(X, y)
+        if LinearRegression is not None:
+            model = Pipeline([
+                (
+                    "scaler",
+                    StandardScaler()
+                ),
+                (
+                    "regression",
+                    LinearRegression()
+                )
+            ])
+
+            model.fit(X, y)
 
         # Start forecasting
 
@@ -455,11 +464,15 @@ def predict_stock(ticker: str, days: Annotated[int, Query(ge=1, le=30)] = 7):
                 columns=features
             )
 
-            predicted_price = float(
-                model.predict(
-                    feature_frame
-                )[0]
-            )
+            if LinearRegression is not None:
+                predicted_price = float(
+                    model.predict(
+                        feature_frame
+                    )[0]
+                )
+            else:
+                # Safe fallback: flat forecast from the last known close
+                predicted_price = float(lag_1)
 
             if not np.isfinite(predicted_price):
                 raise HTTPException(status_code=422, detail="Unable to produce a finite forecast for this stock")

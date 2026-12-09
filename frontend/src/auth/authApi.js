@@ -18,6 +18,23 @@ function detailMessage(detail) {
   return "";
 }
 
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "0.0.0.0"]);
+
+/**
+ * Where the browser should send /auth requests. The session cookie only comes back reliably when the call is
+ * same-origin, so a loopback API (the local dev server, reached through the Vite proxy) resolves to "" and the
+ * request goes to the page's own origin. A real remote API URL (or an explicit VITE_AUTH_API_URL) is used as-is.
+ */
+export function resolveAuthBase({ authUrl, apiUrl } = {}) {
+  const strip = (value) => String(value).trim().replace(/\/+$/, "");
+  if (authUrl && String(authUrl).trim()) return strip(authUrl);
+  if (!apiUrl || !String(apiUrl).trim()) return "";
+  try {
+    if (LOOPBACK_HOSTS.has(new URL(strip(apiUrl)).hostname)) return "";
+  } catch { /* not an absolute URL (e.g. "/api"): use it unchanged */ }
+  return strip(apiUrl);
+}
+
 export function createAuthApi({ base, fetchImpl } = {}) {
   const root = String(base ?? "").replace(/\/$/, "");
   const doFetch = fetchImpl || ((...args) => fetch(...args));

@@ -18,7 +18,7 @@ export default function MiniChart({ candles, currency, intraday, label }) {
     const theme = THEMES.dark;
     const chart = createChart(container, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: "#141414" }, textColor: theme.text, fontSize: 11 },
+      layout: { background: { type: ColorType.Solid, color: "#141414" }, textColor: theme.text, fontSize: 11, attributionLogo: false },
       grid: { vertLines: { color: "#1F1F1F" }, horzLines: { color: "#1F1F1F" } },
       crosshair: {
         mode: CrosshairMode.Normal,

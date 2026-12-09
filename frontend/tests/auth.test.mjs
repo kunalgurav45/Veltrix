@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createAuthApi, AuthApiError } from "../src/auth/authApi.js";
+import { createAuthApi, AuthApiError, resolveAuthBase } from "../src/auth/authApi.js";
 import * as authLogic from "../src/auth/authLogic.js";
 import {
   SCREENS, authErrorMessage, devHelp, devLinkHelp, formatCountdown, initialsOf, maskEmail, normalizeEmail, parseResetHash,
@@ -163,4 +163,19 @@ test("dev reset-link helper only shows a link the API echoed and that is a real 
   assert.match(consoleOnly.text, /terminal running the API/);
   assert.equal(devLinkHelp({ delivery: "console", dev_reset_link: "http://localhost:5173/#other" }).link, ""); // not a reset link: ignored
   assert.equal(devLinkHelp({ delivery: "console", dev_reset_link: "javascript:alert(1)" }).link, "");
+});
+
+test("resolveAuthBase keeps /auth same-origin for a loopback API so the session cookie survives F5", () => {
+  assert.equal(resolveAuthBase({}), "");
+  assert.equal(resolveAuthBase({ apiUrl: "http://127.0.0.1:8000" }), "");
+  assert.equal(resolveAuthBase({ apiUrl: "http://localhost:8000/" }), "");
+  assert.equal(resolveAuthBase({ apiUrl: "http://[::1]:8000" }), "");
+  // a real remote API, or an explicit auth host, is used as given (trailing slash trimmed)
+  assert.equal(resolveAuthBase({ apiUrl: "https://api.veltrix.app/" }), "https://api.veltrix.app");
+  assert.equal(resolveAuthBase({ authUrl: "https://auth.veltrix.app/", apiUrl: "http://127.0.0.1:8000" }), "https://auth.veltrix.app");
+  assert.equal(resolveAuthBase({ apiUrl: "/api/" }), "/api");
+  // same-origin base produces relative URLs the dev proxy forwards
+  const calls = [];
+  const api = createAuthApi({ base: "", fetchImpl: async (url) => { calls.push(url); return { ok: true, status: 200, json: async () => ({ authenticated: false }) }; } });
+  return api.session().then(() => assert.equal(calls[0], "/auth/session"));
 });

@@ -15,3 +15,12 @@
 .vxMkPill:focus-visible { outline: 2px solid #d4af37; outline-offset: 1px; }
 /* With the pills on, the suggestion list and status line start below the pill bar. */
 .selector--markets .suggestions, .selector--markets .suggestStatus { top: calc(100% + 44px); }
+/* Phones: the ticker input sits beside the market select, so the pill bar and suggestion list anchor to the whole search row
+   instead of the narrow input; otherwise they run past the right edge and add sideways scroll. */
+@media (max-width: 760px) {
+  .topbar .search { position: relative; }
+  .topbar .search .selector { position: static; }
+  .topbar .search .vxMkBar { width: 100%; max-width: 100%; }
+}
+/* Tablet: the ticker input is narrow when the top bar wraps, so keep the suggestion list wide enough to show the symbol, name and exchange. */
+.topbar .suggestions, .topbar .suggestStatus { min-width: min(320px, calc(100vw - 24px)); }

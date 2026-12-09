@@ -83,7 +83,7 @@ export default function TradingChart({
     const chart = createChart(container, {
       autoSize: true,
       layout: {
-        background: { type: ColorType.Solid, color: theme.background }, textColor: theme.text, fontSize: 12,
+        background: { type: ColorType.Solid, color: theme.background }, textColor: theme.text, fontSize: 12, attributionLogo: false,
         panes: { separatorColor: theme.border, separatorHoverColor: theme.crosshair, enableResize: true },
       },
       grid: { vertLines: { color: theme.grid }, horzLines: { color: theme.grid } },
