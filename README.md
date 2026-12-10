@@ -1,5 +1,7 @@
 VELTRIX
+
 Live Demo : https://veltrix-navy-xi.vercel.app
+
 A dark, Kite-style trading terminal I built to practise full-stack work with real market data. Search a stock, look at its price history on proper charts, and see a short-term forecast next to a few rule-based trend signals. You need an account to get in, so it also has a complete sign-up and login system.
 
 Why I built this
